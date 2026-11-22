@@ -1,16 +1,15 @@
 use crate::minecraft::builtin_files;
 use crate::minecraft::builtin_files::AtlasType;
 use crate::minecraft::json::atlas::{java_assets_atlas_Atlas, java_assets_atlas_SpriteSource};
+use crate::process_runner::ProcessRunner;
 use crate::resource_pack::files::atlas::Atlas;
 use crate::resource_pack::identifier::Identifier;
 use crate::resource_pack::mapping::{self, Mapping, TextureMappings};
 use crate::resource_pack::pack::{Asset, ResourcePack};
-use crate::{profile_scope, LogLevel, LogMessage};
+use crate::{LogLevel, LogMessage, profile_scope};
 use itertools::Itertools;
-use rayon::ThreadPool;
 use std::collections::HashMap;
 use tokio::sync::mpsc::UnboundedSender;
-
 
 // Source is the folder where the assets are located, and Prefix is the prefix that will be added to
 // the identifier. Source and Prefix are intentionally different to confuse people trying to extract
@@ -67,13 +66,13 @@ pub fn rename_files(
     logger: &UnboundedSender<LogMessage>,
     pack: &mut ResourcePack,
     mapping: &mut Mapping,
-    thread_pool: &ThreadPool,
+    process_runner: &ProcessRunner,
 ) {
     profile_scope!(std::any::type_name_of_val(&rename_files));
     let id_counter = &mapping::get_id_usage_counter();
     rename_overlays(pack, &mut mapping.overlay_mappings);
 
-    thread_pool.install(|| {
+    process_runner.install(|| {
         rayon::scope(|s| {
             s.spawn(|_| {
                 profile_scope!("generate_sound_mappings");

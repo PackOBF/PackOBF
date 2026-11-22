@@ -6,6 +6,7 @@ use crate::resource_pack::mapping::get_mappings;
 use crate::{LogMessage, profile_scope};
 use std::io::{Cursor, Error};
 use std::num::NonZeroU8;
+#[cfg(feature = "vorbis_rs")]
 use vorbis_rs::{VorbisBitrateManagementStrategy, VorbisDecoder, VorbisEncoderBuilder};
 
 #[derive(Clone, Debug)]
@@ -35,6 +36,7 @@ impl Sound {
         cache: &Option<Cache>,
     ) -> Vec<u8> {
         profile_scope!(std::any::type_name_of_val(&Sound::optimize));
+        #[cfg(feature = "vorbis_rs")]
         match convert_ogg(&self.bytes, 1, &option.sound_quality) {
             Ok(bytes) => {
                 if let Some(cache) = cache {
@@ -54,6 +56,8 @@ impl Sound {
                 self.bytes.clone()
             }
         }
+        #[cfg(not(feature = "vorbis_rs"))]
+        self.bytes.clone()
     }
 
     pub fn path(&self) -> String {
@@ -71,6 +75,7 @@ impl Sound {
     }
 }
 
+#[cfg(feature = "vorbis_rs")]
 pub fn convert_ogg(
     input: &[u8],
     channels: u8,

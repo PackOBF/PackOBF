@@ -1,4 +1,6 @@
+use crate::LogLevel::{Error, Info};
 use crate::minecraft::builtin_files::AtlasType;
+use crate::process_runner::ProcessRunner;
 use crate::resource_pack::files::asset_texture::AssetTexture;
 use crate::resource_pack::files::atlas::Atlas;
 use crate::resource_pack::files::blockstate::Blockstate;
@@ -14,11 +16,9 @@ use crate::resource_pack::files::sounds::SoundDefinitions;
 use crate::resource_pack::files::unknown_file::UnknownFile;
 use crate::resource_pack::files::unknowntexture::UnknownTexture;
 use crate::resource_pack::pack::{Asset, ResourcePack};
-use crate::LogLevel::{Error, Info};
-use crate::{get_type, parse_path, LogMessage, Progress};
+use crate::{LogMessage, Progress, get_type, parse_path};
 use crossbeam::queue::ArrayQueue;
 use rayon::iter::{IntoParallelRefIterator, ParallelIterator};
-use rayon::ThreadPool;
 use std::str::FromStr;
 use std::sync::Mutex;
 use tokio::sync::mpsc::UnboundedSender;
@@ -28,12 +28,12 @@ pub fn parse_resource_pack_files(
     logger: &UnboundedSender<LogMessage>,
     entries: Vec<(String, Vec<u8>)>,
     progress: Sender<Progress>,
-    thread_pool: &ThreadPool
+    process_runner: &ProcessRunner
 ) -> ResourcePack {
     let assets: ArrayQueue<Asset> = ArrayQueue::new(entries.len().max(1));
     let pack_mcmeta: Mutex<Option<PackMcmeta>> = Mutex::new(None);
 
-    thread_pool.install(|| {
+    process_runner.install(|| {
         entries.par_iter().for_each(|(name, content)| {
             parse_resource_pack_file(logger, &progress, name, content, &assets, &pack_mcmeta);
         });

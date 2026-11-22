@@ -3,7 +3,14 @@ members = [
     "packobf_cli",
     "packobf",
     "java/rust",
-    "packobf_gui"
+    "packobf_gui",
+    "packobf_web"
+]
+default-members = [
+    "packobf",
+    "packobf_cli",
+    "packobf_gui",
+    "java/rust",
 ]
 resolver = "3"
 

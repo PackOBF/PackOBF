@@ -1,9 +1,10 @@
 use clap::ValueEnum;
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::LazyLock;
+use serde::Deserialize;
 
 #[repr(u8)]
-#[derive(ValueEnum, Clone, Debug, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(ValueEnum, Clone, Debug, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
 pub enum MinecraftVersion {
     V1_21_1 = 34,
     V1_21_2 = 42,

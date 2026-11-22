@@ -1,7 +1,8 @@
 use crate::version::MinecraftVersion;
 use clap::{Parser, ValueEnum};
+use serde::Deserialize;
 
-#[derive(Parser, Clone, Debug)]
+#[derive(Parser, Clone, Debug, Deserialize)]
 #[group(id = "options")]
 pub struct Options {
     /// -c/--compression
@@ -23,7 +24,7 @@ pub struct Options {
     #[arg(short('C'), long)]
     pub corrupt_png_files: bool,
     /// -n/num_threads
-    #[arg(short('n') ,long)]
+    #[arg(short('n'), long)]
     pub num_threads: Option<usize>,
     /// -t/--target-version
     #[arg(short('t'), long)]
@@ -87,7 +88,7 @@ impl Options {
 }
 
 #[repr(u8)]
-#[derive(ValueEnum, Clone, Debug, Copy)]
+#[derive(ValueEnum, Clone, Debug, Copy, Deserialize)]
 pub enum Compression {
     Fast = 0,
     Normal = 1,
@@ -103,14 +104,14 @@ impl Compression {
 }
 
 #[repr(u8)]
-#[derive(ValueEnum, Clone, Debug, PartialEq)]
+#[derive(ValueEnum, Clone, Debug, PartialEq, Deserialize)]
 pub enum ShaderCompression {
     None = 0,
     Minify = 1,
     MinifyAndObfuscate = 2,
 }
 
-#[derive(ValueEnum, Clone, Debug, PartialEq)]
+#[derive(ValueEnum, Clone, Debug, PartialEq, Deserialize)]
 pub enum SoundQuality {
     Dynamic,
     #[value(name = "-1")]

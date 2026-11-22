@@ -12,11 +12,13 @@ pub mod shader_minifier;
 pub mod usage_checker;
 pub mod utils;
 pub mod version;
+mod process_runner;
 
 use crate::LogLevel::{Info, Warning};
 use crate::cache::Cache;
 use crate::optimized_zip_writer::OptimizedZipWriter;
 use crate::options::Options;
+use crate::process_runner::ProcessRunner;
 use crate::resource_pack::files::asset_texture::AssetTexture;
 use crate::resource_pack::files::atlas::Atlas;
 use crate::resource_pack::files::shader::Shader;
@@ -26,11 +28,11 @@ use crate::resource_pack::mapping::{IdUsageCounter, Mapping};
 use crate::resource_pack::pack::{Asset, ResourcePack};
 use dashmap::DashMap;
 use rayon::prelude::*;
-use rayon::{ThreadPool, ThreadPoolBuilder};
 use std::borrow::Cow;
 use std::error::Error;
 use std::io::{Cursor, Read};
 use std::sync::atomic::{AtomicU32, Ordering};
+use serde::Serialize;
 use tokio::sync::mpsc::UnboundedSender;
 use tokio::sync::watch::Sender;
 use zip::ZipArchive;
@@ -61,11 +63,9 @@ pub fn process_zip(
     let id_usage_counter = IdUsageCounter::default();
     mapping::set_id_usage_counter(id_usage_counter);
 
-    let pool = ThreadPoolBuilder::new()
-        .num_threads(options.num_threads.unwrap_or(0))
-        .build()?;
+    let process_runner = ProcessRunner::new(options.num_threads)?;
 
-    let mut pack = file_parser::parse_resource_pack_files(logger, entries, progress.clone(), &pool);
+    let mut pack = file_parser::parse_resource_pack_files(logger, entries, progress.clone(), &process_runner);
 
     if options.target_version.is_some() {
         if let Some(mcmeta) = &mut pack.pack_mcmeta {
@@ -79,12 +79,12 @@ pub fn process_zip(
     let (tx, rx) = std::sync::mpsc::channel();
     let (textures, sounds, models, atlases) = extract_usage_data(&pack);
     let logger_clone = logger.clone();
-    pool.spawn_fifo(move || {
+    process_runner.spawn_fifo(move || {
         usage_checker::check_usage(&logger_clone, textures, models, sounds, atlases);
         let _ = tx.send(());
     });
 
-    create_mappings(options, logger, &pool, &mut pack);
+    create_mappings(options, logger, &process_runner, &mut pack);
 
     let mut output = Cursor::new(Vec::new());
     let writer = OptimizedZipWriter::new(&mut output);
@@ -97,7 +97,7 @@ pub fn process_zip(
 
     let cache = load_cache(logger, cache_file);
 
-    build_pack(options, logger, pool, pack, &writer, &cache, &progress);
+    build_pack(options, logger, &process_runner, pack, &writer, &cache, &progress);
 
     let _ = progress.send(Progress::Finishing);
 
@@ -143,7 +143,7 @@ fn extract_usage_data(
 fn build_pack(
     options: &Options,
     logger: &UnboundedSender<LogMessage>,
-    pool: ThreadPool,
+    process_runner: &ProcessRunner,
     pack: ResourcePack,
     writer: &OptimizedZipWriter<&mut Cursor<Vec<u8>>>,
     cache: &Option<Cache>,
@@ -156,7 +156,7 @@ fn build_pack(
             (name, Cow::Owned($x.to_string().into_bytes()))
         }};
     }
-    pool.install(|| {
+    process_runner.install(|| {
         let total_files = pack.assets.len();
 
         let build_counter = AtomicU32::new(0);
@@ -277,12 +277,12 @@ fn load_cache(logger: &UnboundedSender<LogMessage>, cache_file: &Option<String>)
 fn create_mappings(
     options: &Options,
     logger: &UnboundedSender<LogMessage>,
-    pool: &ThreadPool,
+    process_runner: &ProcessRunner,
     pack: &mut ResourcePack,
 ) {
     let mut mapping = Mapping::default();
     if options.rename_files {
-        renamer::rename_files(logger, pack, &mut mapping, pool);
+        renamer::rename_files(logger, pack, &mut mapping, process_runner);
     }
     mapping::set_mappings(mapping);
 }
@@ -341,7 +341,7 @@ fn read_zip_entries(
     Ok(entries)
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize)]
 pub enum Progress {
     Idle,
     ReadingZip {
@@ -393,13 +393,13 @@ fn parse_path(path: &str) -> (String, Identifier) {
     )
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize)]
 pub struct LogMessage {
     pub level: LogLevel,
     pub message: String,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize)]
 pub enum LogLevel {
     Info = 0,
     Warning = 1,

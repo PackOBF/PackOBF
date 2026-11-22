@@ -99,7 +99,7 @@ impl Controls {
         let corrupt = switch(
             &group,
             "Corrupt PNG files",
-            "Corrupts PNG files in a way that makes them unreadable for most software except for Minecraft.",
+            "Makes PNG files unreadable for most software except Minecraft.",
             defaults.corrupt_png_files,
         );
 

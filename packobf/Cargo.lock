@@ -1007,25 +1007,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
 
 [[package]]
-name = "optivorbis"
-version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "863f321b01a4fa8f438ba7d7c5a1cba0f8786734a3fcbd53657546eb433efb3f"
-dependencies = [
- "bumpalo",
- "getrandom 0.2.17",
- "indexmap",
- "log",
- "ogg",
- "ouroboros",
- "rand_xoshiro",
- "slice-group-by",
- "thiserror",
- "tinyvec",
- "vorbis_bitpack",
-]
-
-[[package]]
 name = "ouroboros"
 version = "0.18.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1080,7 +1061,6 @@ dependencies = [
  "glsl-lang",
  "libdeflater",
  "once_cell",
- "optivorbis",
  "oxipng",
  "phf",
  "phf_codegen",

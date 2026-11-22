@@ -193,7 +193,7 @@
                         </Grid.ColumnDefinitions>
                         <StackPanel Style="{StaticResource RowLabel}">
                             <TextBlock Text="Corrupt PNG files" TextWrapping="Wrap" />
-                            <TextBlock Text="Corrupts PNG files in a way that makes them unreadable for most software except for Minecraft." Style="{StaticResource Description}" />
+                            <TextBlock Text="Makes PNG files unreadable for most software except Minecraft." Style="{StaticResource Description}" />
                         </StackPanel>
                         <ToggleSwitch x:Name="CorruptPng" Grid.Column="1" VerticalAlignment="Center"
                                       MinWidth="0" OnContent="" OffContent="" AutomationProperties.Name="Corrupt PNG files" />
