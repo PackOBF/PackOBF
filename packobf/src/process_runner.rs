@@ -39,19 +39,4 @@ impl ProcessRunner {
             work()
         }
     }
-
-    pub fn spawn_fifo<F>(&self, work: F)
-    where
-        F: FnOnce() + Send + 'static,
-    {
-        #[cfg(not(feature = "web"))]
-        {
-            self.pool.spawn_fifo(work);
-        }
-
-        #[cfg(feature = "web")]
-        {
-            rayon::spawn_fifo(work);
-        }
-    }
 }

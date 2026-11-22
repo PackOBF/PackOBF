@@ -76,44 +76,50 @@ pub fn process_zip(
         }
     }
 
-    let (tx, rx) = std::sync::mpsc::channel();
     let (textures, sounds, models, atlases) = extract_usage_data(&pack);
-    let logger_clone = logger.clone();
-    process_runner.spawn_fifo(move || {
-        usage_checker::check_usage(&logger_clone, textures, models, sounds, atlases);
-        let _ = tx.send(());
+    let ((), output) = process_runner.install(|| {
+        rayon::join(
+            || usage_checker::check_usage(logger, textures, models, sounds, atlases),
+            || -> Result<Vec<u8>, Box<dyn Error + Send + Sync>> {
+                create_mappings(options, logger, &process_runner, &mut pack);
+
+                let mut output = Cursor::new(Vec::new());
+                let writer = OptimizedZipWriter::new(&mut output);
+
+                if options.block_unzipping {
+                    // Add this file first to make tools crash before they can read the data
+                    writer.add_file("\0", &[], options, &None)?;
+                    // `\0` (null) is universally disallowed inside filenames, but Minecraft doesn't care
+                }
+
+                let cache = load_cache(logger, cache_file);
+                build_pack(
+                    options,
+                    logger,
+                    &process_runner,
+                    pack,
+                    &writer,
+                    &cache,
+                    &progress,
+                );
+
+                let _ = progress.send(Progress::Finishing);
+                writer.finish()?;
+
+                if let (Some(cache), Some(cache_path)) = (cache, cache_file.as_deref()) {
+                    let _ = cache.save_to_file(cache_path);
+                }
+
+                Ok(output.into_inner())
+            },
+        )
     });
-
-    create_mappings(options, logger, &process_runner, &mut pack);
-
-    let mut output = Cursor::new(Vec::new());
-    let writer = OptimizedZipWriter::new(&mut output);
-
-    if options.block_unzipping {
-        // Add this file first to make tools crash before they can read the data
-        writer.add_file("\0", &[], options, &None)?;
-        // `\0` (null) is universally disallowed inside filenames, but Minecraft doesn't care
-    }
-
-    let cache = load_cache(logger, cache_file);
-
-    build_pack(options, logger, &process_runner, pack, &writer, &cache, &progress);
-
-    let _ = progress.send(Progress::Finishing);
-
-    writer.finish()?;
-
-    if let (Some(cache), Some(cache_path)) = (cache, cache_file.as_deref()) {
-        let _ = cache.save_to_file(cache_path);
-    }
-
-    // Wait for check_usage to finish
-    rx.recv()?;
+    let output = output?;
 
     let _ = progress.send(Progress::Done);
     #[cfg(feature = "profiling")]
     profiler::PROFILER.load().print();
-    Ok(output.into_inner())
+    Ok(output)
 }
 
 fn extract_usage_data(
