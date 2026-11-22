@@ -25,7 +25,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: LICENSE.md
-          key: license-${{ hashFiles('Cargo.lock', 'about.hbs', 'about.toml') }}
+          key: license-v2-${{ hashFiles('Cargo.lock', 'about.hbs', 'about.toml', '**/Cargo.toml', '**/LICENSE*') }}
 
       - name: Install cargo-about
         if: steps.cache-license.outputs.cache-hit != 'true'
@@ -35,8 +35,23 @@ jobs:
 
       - name: Generate LICENSE.md
         if: steps.cache-license.outputs.cache-hit != 'true'
+        shell: bash
         run: |
-          cargo about generate about.hbs | perl -0777 -pe 's/\s+$/\n/' | tee -a LICENSE.md > /dev/null
+          license_dir=$(mktemp -d)
+          trap 'rm -rf -- "$license_dir"' EXIT
+
+          status=0
+          cargo about --color never generate --fail about.hbs > "$license_dir/report" 2> "$license_dir/diagnostics" || status=$?
+          cat "$license_dir/diagnostics" >&2
+
+          if (( status != 0 )); then
+            exit "$status"
+          fi
+          if grep -Eq '(^|[[:space:]])\[(WARN|ERROR)\][[:space:]]|^(warning|error)(\[[^]]+\])?:' "$license_dir/diagnostics"; then
+            exit 1
+          fi
+
+          perl -0777 -pe 's/\s+$/\n/' "$license_dir/report" >> LICENSE.md
 
       - name: Upload LICENSE.md
         uses: actions/upload-artifact@v4
