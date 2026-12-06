@@ -9,6 +9,8 @@ on:
     paths-ignore:
       - 'README.md'
     branches: [ "main" ]
+  release:
+    types: [ published ]
   workflow_dispatch:
 
 jobs:
@@ -388,3 +390,43 @@ jobs:
         with:
           name: java-package
           path: java/build/libs/*.jar
+
+  uploadReleaseAssets:
+    if: github.event_name == 'release'
+    needs: [ build, buildGui, buildWeb, buildJava ]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          pattern: '{cli-*,gui-*,JavaScript Package,java-package}'
+
+      - name: Package and upload release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          mkdir -p release-assets
+          asset_dir="$PWD/release-assets"
+          
+          for artifact in artifacts/cli-* artifacts/gui-*; do
+            name="${artifact##*/}"
+            name="${name// /-}"
+          
+            if [[ "$name" == gui-macos-* ]]; then
+              cp "$artifact"/*.dmg "$asset_dir/"
+              continue
+            fi
+          
+            for executable in "$artifact/packobf_cli" "$artifact/packobf_gui"; do
+              if [[ -f "$executable" ]]; then
+                chmod +x "$executable"
+              fi
+            done
+          
+            (cd "$artifact" && zip -qr "$asset_dir/$name.zip" .)
+          done
+          
+          gh release upload "$RELEASE_TAG" "$asset_dir"/* --repo "$GITHUB_REPOSITORY"

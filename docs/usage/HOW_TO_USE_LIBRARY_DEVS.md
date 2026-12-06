@@ -7,6 +7,7 @@
 
 Adding the dependency (Gradle)
 ###### build.gradle.kts
+<!-- x-release-please-start-version -->
 ```kts
 repositories {
     mavenCentral()
@@ -16,6 +17,7 @@ dependencies {
     compileOnly("me.misieur:packobf:1.0.0-beta.1")
 }
 ```
+<!-- x-release-please-end -->
 
 Using PackOBF
 ```java
