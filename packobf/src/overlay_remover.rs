@@ -5,6 +5,12 @@ use crate::version::MinecraftVersion;
 use std::collections::HashMap;
 use std::collections::hash_map::Entry;
 
+/// Flattens the overlays selected for the target pack format into base paths.
+/// The last matching overlay in the metadata wins for each path. The most
+/// specific declared directory owns a file when overlay directories nest.
+///
+/// The caller removes overlay declarations from the parsed metadata afterward.
+/// Entry order is unspecified after flattening.
 pub fn resolve_overlays(entries: &mut Vec<(String, Vec<u8>)>, target_version: MinecraftVersion) {
     let Some(overlays) = entries
         .iter()
@@ -68,6 +74,7 @@ const fn version(version: &PackVersion) -> (i32, i32) {
 }
 
 pub(crate) fn entry_matches(entry: &OverlayEntry, target_major: i32) -> bool {
+    // Targets select a major format. Overlay bounds can also specify a minor.
     let target = (target_major, 0);
     if let Some(formats) = &entry.formats {
         return match formats {
@@ -89,4 +96,96 @@ pub(crate) fn entry_matches(entry: &OverlayEntry, target_major: i32) -> bool {
             .max_format
             .as_ref()
             .is_none_or(|max| target <= version(max))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn entry_matches_checks_inclusive_format_bounds() -> Result<(), serde_json::Error> {
+        let cases = [
+            (
+                r#"{"directory":"overlay","formats":55}"#,
+                [false, true, false],
+            ),
+            (
+                r#"{"directory":"overlay","formats":[54,55]}"#,
+                [true, true, false],
+            ),
+            (
+                r#"{"directory":"overlay","formats":{"min_inclusive":[54,1],"max_inclusive":[56,0]}}"#,
+                [false, true, true],
+            ),
+            (
+                r#"{"directory":"overlay","min_format":[54,1],"max_format":55}"#,
+                [false, true, false],
+            ),
+            (
+                r#"{"directory":"overlay","max_format":55}"#,
+                [true, true, false],
+            ),
+        ];
+
+        for (json, expected) in cases {
+            let entry = serde_json::from_str(json)?;
+            assert_eq!(
+                [54, 55, 56].map(|format| entry_matches(&entry, format)),
+                expected,
+                "{json}"
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn overlay_priorities_keep_the_last_matching_occurrence() -> Result<(), serde_json::Error> {
+        let overlays: Vec<OverlayEntry> = serde_json::from_str(
+            r#"[
+            {"directory":"shared","formats":55},
+            {"directory":"inactive","formats":54},
+            {"directory":"shared","formats":55},
+            {"directory":"shared","formats":54}
+        ]"#,
+        )?;
+
+        assert_eq!(
+            overlay_priorities(&overlays, 55),
+            HashMap::from([("shared", Some(3)), ("inactive", None)])
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn resolve_overlays_uses_metadata_order_and_drops_inactive_entries() {
+        let target = MinecraftVersion::V1_21_5;
+        let active = target as i32;
+        let metadata = serde_json::json!({"overlays":{"entries":[
+            {"directory":"first","formats":active},
+            {"directory":"inactive","formats":active + 1},
+            {"directory":"last","formats":active}
+        ]}})
+        .to_string();
+        let mut entries = vec![
+            ("pack.mcmeta".to_owned(), metadata.as_bytes().to_vec()),
+            ("last/assets/demo/file".to_owned(), vec![3]),
+            ("assets/demo/file".to_owned(), vec![0]),
+            ("first/assets/demo/file".to_owned(), vec![1]),
+            ("inactive/assets/demo/other".to_owned(), vec![2]),
+            ("last/pack.mcmeta".to_owned(), b"{}".to_vec()),
+            ("pack.png".to_owned(), vec![4]),
+        ];
+
+        resolve_overlays(&mut entries, target);
+
+        entries.sort();
+        assert_eq!(
+            entries,
+            [
+                ("assets/demo/file".to_owned(), vec![3]),
+                ("pack.mcmeta".to_owned(), metadata.into_bytes()),
+                ("pack.png".to_owned(), vec![4]),
+            ]
+        );
+    }
 }

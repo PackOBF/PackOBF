@@ -36,6 +36,8 @@ impl ItemType {
     }
 }
 
+/// Stores optimized payloads by input SHA-256 and item type. Compression
+/// settings belong to each value so callers can decide whether to reuse it.
 pub struct Cache {
     pub items: DashMap<CachedItemKey, CachedItem>,
 }
@@ -128,13 +130,15 @@ impl Cache {
         Ok(Self { items })
     }
 
+    /// Calls `f` while holding the cache entry's read guard. The callback
+    /// should avoid writes to the cache while that guard is held.
     pub fn with_item<F, R>(&self, hash: &[u8; 32], item_type: ItemType, f: F) -> Option<R>
     where
         F: FnOnce(&CachedItem) -> R,
     {
         self.items
             .get(&CachedItemKey {
-                hash: hash.to_owned(),
+                hash: *hash,
                 item_type,
             })
             .map(|item| f(item.value()))
@@ -147,16 +151,11 @@ impl Cache {
         compression: u8,
         item_type: ItemType,
     ) {
-        let mut sha256 = Sha256::new();
-        sha256.update(old_bytes);
-        let hash: [u8; 32] = sha256.finalize().into();
-
-        self.items.insert(
-            CachedItemKey { hash, item_type },
-            CachedItem {
-                compression,
-                data: data.into(),
-            },
+        self.add_item_hash(
+            Sha256::digest(old_bytes).into(),
+            data,
+            compression,
+            item_type,
         );
     }
 
@@ -177,5 +176,37 @@ impl Cache {
                 data: data.into(),
             },
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cache_separates_payloads_with_the_same_input_by_item_type() {
+        let cache = Cache {
+            items: DashMap::new(),
+        };
+        let input = b"input";
+        let hash = Sha256::digest(input).into();
+        cache.add_item(input, b"generic".as_slice(), 1, ItemType::Generic);
+        cache.add_item_hash(hash, b"image".as_slice(), 2, ItemType::Image);
+
+        assert_eq!(
+            cache.with_item(&hash, ItemType::Generic, |item| (
+                item.compression,
+                item.data.clone()
+            )),
+            Some((1, b"generic".to_vec()))
+        );
+        assert_eq!(
+            cache.with_item(&hash, ItemType::Image, |item| (
+                item.compression,
+                item.data.clone()
+            )),
+            Some((2, b"image".to_vec()))
+        );
+        assert_eq!(cache.with_item(&hash, ItemType::Sound, |_| ()), None);
     }
 }

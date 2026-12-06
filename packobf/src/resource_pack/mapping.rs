@@ -28,9 +28,9 @@ pub struct Mapping {
 
 #[derive(Clone, Debug, Default)]
 pub struct TextureMappings {
-    /// Mappings for where the textures will be relocated to
+    /// Maps original texture IDs to their relocated files, without extensions.
     pub assets_mapping: HashMap<Identifier, Identifier>,
-    /// Mappings for references to textures
+    /// Maps texture references, including atlas sprite aliases, to their new IDs.
     pub refenrence_mappings: HashMap<String, String>,
 }
 
@@ -41,25 +41,15 @@ impl TextureMappings {
 }
 
 impl Mapping {
+    /// Resolves an identifier in its resource category, returning it unchanged
+    /// when the pack has no mapping for it.
     pub fn apply_mapping(&self, id: &str, category: IdCategory) -> String {
-        match category {
-            IdCategory::Model => {
-                if let Some(mapped) = self.model_mappings.get(id) {
-                    return mapped.clone();
-                }
-            }
-            IdCategory::Texture => {
-                if let Some(mapped) = self.texture_mappings.refenrence_mappings.get(id) {
-                    return mapped.clone();
-                }
-            }
-            IdCategory::Sound => {
-                if let Some(mapped) = self.sound_mappings.get(id) {
-                    return mapped.clone();
-                }
-            }
-        }
-        id.to_string()
+        let mappings = match category {
+            IdCategory::Model => &self.model_mappings,
+            IdCategory::Texture => &self.texture_mappings.refenrence_mappings,
+            IdCategory::Sound => &self.sound_mappings,
+        };
+        mappings.get(id).cloned().unwrap_or_else(|| id.to_owned())
     }
 }
 
@@ -83,6 +73,8 @@ pub struct IdUsageCounter {
 }
 
 impl IdUsageCounter {
+    /// Records a reference if it is absent from the bundled lists of builtin
+    /// resources. The same identifier can have a separate count per category.
     pub fn increment_counter(&self, id: Identifier, category: IdCategory) {
         match category {
             IdCategory::Model => {
@@ -136,4 +128,78 @@ pub fn set_id_usage_counter(c: IdUsageCounter) {
 
 pub fn get_id_usage_counter() -> Arc<IdUsageCounter> {
     GLOBAL_ID_USAGE_COUNTER.load_full()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn apply_mapping_uses_the_resource_category() {
+        let id = "demo:shared";
+        let mut mapping = Mapping::default();
+        mapping.model_mappings.insert(id.into(), "_:model".into());
+        mapping
+            .texture_mappings
+            .refenrence_mappings
+            .insert(id.into(), "_:sprite".into());
+        mapping.sound_mappings.insert(id.into(), "_:sound".into());
+
+        for (category, expected) in [
+            (IdCategory::Model, "_:model"),
+            (IdCategory::Texture, "_:sprite"),
+            (IdCategory::Sound, "_:sound"),
+        ] {
+            assert_eq!(mapping.apply_mapping(id, category), expected);
+            assert_eq!(
+                mapping.apply_mapping("demo:missing", category),
+                "demo:missing"
+            );
+        }
+    }
+
+    #[test]
+    fn texture_file_mapping_is_independent_of_sprite_references() {
+        let original = Identifier::parse("demo:block/sign");
+        let relocated = Identifier::parse("_:./a");
+        let unchanged = Identifier::parse("demo:block/other");
+        let mut mapping = Mapping::default();
+        mapping
+            .texture_mappings
+            .assets_mapping
+            .insert(original.clone(), relocated.clone());
+        mapping
+            .texture_mappings
+            .refenrence_mappings
+            .insert(original.to_string(), "_:_/a".into());
+
+        assert_eq!(
+            mapping.texture_mappings.asset_identifier(&original),
+            &relocated
+        );
+        assert_eq!(
+            mapping.texture_mappings.asset_identifier(&unchanged),
+            &unchanged
+        );
+        assert_eq!(
+            mapping.apply_mapping(&original.to_string(), IdCategory::Texture),
+            "_:_/a"
+        );
+    }
+
+    #[test]
+    fn usage_counter_counts_custom_references_and_skips_builtin_models() {
+        let counter = IdUsageCounter::default();
+        let custom = Identifier::parse("demo:model");
+        let builtin = Identifier::parse("builtin/generated");
+        counter.increment_counter(custom.clone(), IdCategory::Model);
+        counter.increment_counter(custom.clone(), IdCategory::Model);
+        counter.increment_counter(custom.clone(), IdCategory::Sound);
+        counter.increment_counter(builtin.clone(), IdCategory::Model);
+
+        assert_eq!(counter.get_usage_count(&custom, IdCategory::Model), 2);
+        assert_eq!(counter.get_usage_count(&custom, IdCategory::Sound), 1);
+        assert_eq!(counter.get_usage_count(&custom, IdCategory::Texture), 0);
+        assert_eq!(counter.get_usage_count(&builtin, IdCategory::Model), 0);
+    }
 }

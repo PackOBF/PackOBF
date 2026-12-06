@@ -1,6 +1,8 @@
 use crate::resource_pack::mapping::{IdCategory, get_id_usage_counter, get_mappings};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
+/// A resource namespace and path. In string form, the default `minecraft`
+/// namespace may be omitted and is omitted when formatting the identifier.
 #[derive(Clone, Debug, Default, PartialEq, Hash, Eq)]
 pub struct Identifier {
     pub namespace: String,
@@ -15,6 +17,8 @@ impl Identifier {
         }
     }
 
+    /// Splits at the first colon and supplies the default namespace when
+    /// there is no colon. The namespace and path are accepted as written.
     pub fn parse(identifier: &str) -> Self {
         match identifier.split_once(':') {
             Some((namespace, path)) => Self::new(namespace, path),
@@ -63,6 +67,8 @@ pub struct ModelId(pub Identifier);
 #[derive(Clone, Debug)]
 pub struct SoundId(pub Identifier);
 
+// Typed references count uses during deserialization and apply the installed
+// mapping when formatted. The inner identifier keeps its original value.
 macro_rules! impl_id_wrapper {
     ($name:ident, $category:expr) => {
         impl_id_wrapper!($name, $category, |id: &Identifier| {
@@ -131,3 +137,26 @@ impl_id_wrapper!(
 );
 impl_id_wrapper!(ModelId, IdCategory::Model);
 impl_id_wrapper!(SoundId, IdCategory::Sound);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn identifier_json_omits_only_the_default_namespace() -> Result<(), serde_json::Error> {
+        for (input, namespace, output) in [
+            (r#""block/stone""#, "minecraft", r#""block/stone""#),
+            (
+                r#""minecraft:block/stone""#,
+                "minecraft",
+                r#""block/stone""#,
+            ),
+            (r#""demo:block/stone""#, "demo", r#""demo:block/stone""#),
+        ] {
+            let id: Identifier = serde_json::from_str(input)?;
+            assert_eq!(id, Identifier::new(namespace, "block/stone"));
+            assert_eq!(serde_json::to_string(&id)?, output);
+        }
+        Ok(())
+    }
+}

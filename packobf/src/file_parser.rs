@@ -24,6 +24,10 @@ use std::sync::Mutex;
 use tokio::sync::mpsc::UnboundedSender;
 use tokio::sync::watch::Sender;
 
+/// Classifies ZIP entries in parallel and separates root metadata from assets.
+/// Typed parsers may record identifier references in the current usage counter.
+/// Malformed typed input is logged and retained with its original bytes.
+/// The returned assets have no guaranteed order.
 pub fn parse_resource_pack_files(
     logger: &UnboundedSender<LogMessage>,
     entries: Vec<(String, Vec<u8>)>,
@@ -260,4 +264,80 @@ fn handle_parse_error(
         message: format!("Could not parse '{name}'. This is most likely not a packobf issue but a json file that is malformed. Treating it as an unknown file. Error: {error}"),
     });
     assets.push(Asset::UnknownFile(UnknownFile::new(name.to_owned(), content.to_owned()))).unwrap();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+    use tokio::sync::{mpsc, watch};
+
+    #[test]
+    fn parse_resource_pack_file_preserves_malformed_models() {
+        let (logger, mut messages) = mpsc::unbounded_channel();
+        let (progress, _) = watch::channel(Progress::Idle);
+        let assets = ArrayQueue::new(1);
+        let pack_mcmeta = Mutex::new(None);
+        let path = "assets/demo/models/invalid.json";
+        let content = br#"{"parent":42}"#;
+
+        parse_resource_pack_file(
+            &logger,
+            &progress,
+            path,
+            content,
+            &assets,
+            &pack_mcmeta,
+            false,
+        );
+
+        match assets.pop() {
+            Some(Asset::UnknownFile(file)) => {
+                assert_eq!(file.path, path);
+                assert_eq!(file.bytes, content);
+            }
+            other => panic!("expected preserved model bytes, got {other:?}"),
+        }
+        assert!(matches!(
+            messages.try_recv(),
+            Ok(LogMessage { level: Error, .. })
+        ));
+    }
+
+    #[test]
+    fn parse_utf8_or_unknown_file_preserves_invalid_bytes() {
+        let (logger, mut messages) = mpsc::unbounded_channel();
+        let assets = ArrayQueue::new(1);
+        let content = b"invalid \xff text";
+
+        assert!(parse_utf8_or_unknown_file(&logger, &assets, "pack.mcmeta", content).is_none());
+        match assets.pop() {
+            Some(Asset::UnknownFile(file)) => {
+                assert_eq!(file.path, "pack.mcmeta");
+                assert_eq!(file.bytes, content);
+            }
+            other => panic!("expected an unknown file, got {other:?}"),
+        }
+        assert!(matches!(
+            messages.try_recv(),
+            Ok(LogMessage { level: Error, .. })
+        ));
+    }
+
+    #[test]
+    fn json_file_retains_unknown_schema_as_generic_json() {
+        let (logger, _messages) = mpsc::unbounded_channel();
+        let assets = ArrayQueue::new(1);
+        let path = "assets/demo/custom/entry.json";
+
+        json_file(&logger, &assets, path, br#"{"value":[true,1]}"#);
+
+        match assets.pop() {
+            Some(Asset::Json(file)) => {
+                assert_eq!(file.path, path);
+                assert_eq!(file.content, json!({"value":[true, 1]}));
+            }
+            other => panic!("expected generic JSON, got {other:?}"),
+        }
+    }
 }

@@ -1,3 +1,5 @@
+//! Reads Minecraft resource packs from ZIP archives and emits optimized ZIPs.
+
 pub mod cache;
 pub mod deflate;
 pub mod file_parser;
@@ -40,6 +42,20 @@ use zip::ZipArchive;
 #[global_allocator]
 static ALLOC: dhat::Alloc = dhat::Alloc;
 
+/// Processes a resource-pack ZIP held in memory.
+///
+/// A target version resolves overlays before parsing so the usage counter sees
+/// the selected files. Parsing records identifier references, and output
+/// serialization uses the mappings installed after parsing.
+///
+/// The target version, usage counter, and mappings are process-wide. Callers
+/// must run only one pack-processing job at a time in a process.
+///
+/// # Errors
+///
+/// Returns an error when the input ZIP cannot be read, the worker pool cannot
+/// be created, or an archive-level write fails. Individual asset errors are
+/// reported through `logger`.
 pub fn process_zip(
     input_bytes: Vec<u8>,
     options: &Options,
@@ -409,6 +425,7 @@ pub enum Progress {
     Done,
 }
 
+// Recognizes assets/<namespace>/<type>/... with an optional leading overlay.
 fn get_type(path: &str) -> Option<&str> {
     let mut parts = path.split('/');
     if path.starts_with("assets/") {
@@ -420,6 +437,7 @@ fn get_type(path: &str) -> Option<&str> {
     }
 }
 
+// Splits a classified asset path into its overlay and extensionless identifier.
 fn parse_path(path: &str) -> (String, Identifier) {
     let (overlay, rem) = if path.starts_with("assets/") {
         ("", path)
@@ -436,10 +454,7 @@ fn parse_path(path: &str) -> (String, Identifier) {
 
     let (path, _) = rest.rsplit_once('.').unwrap_or((rest, ""));
 
-    (
-        overlay.to_string(),
-        Identifier::new(namespace.to_string(), path.to_string()),
-    )
+    (overlay.to_owned(), Identifier::new(namespace, path))
 }
 
 #[derive(Clone, Debug, Serialize)]

@@ -62,6 +62,9 @@ macro_rules! generate_mappings {
     };
 }
 
+/// Builds mappings for overlay paths, resource identifiers, and sprite aliases.
+/// Updates the overlay declarations and atlases in the pack. The caller must
+/// install the finished mapping before formatting typed assets.
 pub fn rename_files(
     logger: &UnboundedSender<LogMessage>,
     pack: &mut ResourcePack,
@@ -200,6 +203,7 @@ fn generate_texture_mappings(
     }
 }
 
+// Count each alias once even when several atlases declare it.
 fn texture_usage(
     pack: &ResourcePack,
     id: &Identifier,
@@ -257,6 +261,7 @@ fn rebuild_atlases(pack: &mut ResourcePack, mappings: &TextureMappings) {
                         && mapped_sprite.namespace == relocated.namespace
                         && mapped_sprite.path == format!("{sprite_prefix}{name}")
                     {
+                        // The replacement directory source supplies this exact sprite.
                         return false;
                     }
 
@@ -308,5 +313,28 @@ mod tests {
         assert_eq!(generate_short_name(0, false), "a");
         assert_eq!(generate_short_name(38, true), ".");
         assert_eq!(generate_short_name(38, false), "ab");
+    }
+
+    #[test]
+    fn texture_usage_counts_shared_atlas_alias_once() -> Result<(), serde_json::Error> {
+        use mapping::IdCategory::Texture;
+
+        let texture = Identifier::parse("demo:block/sign");
+        let alias = Identifier::parse("demo:sign");
+        let counter = mapping::IdUsageCounter::default();
+        counter.increment_counter(texture.clone(), Texture);
+        counter.increment_counter(alias.clone(), Texture);
+        counter.increment_counter(alias, Texture);
+        let atlas = Atlas::from_json(
+            "",
+            AtlasType::Blocks,
+            r#"{"sources":[
+            {"type":"single","resource":"demo:block/sign","sprite":"demo:sign"}
+        ]}"#,
+        )?;
+        let pack = ResourcePack::new(None, vec![Asset::Atlas(atlas.clone()), Asset::Atlas(atlas)]);
+
+        assert_eq!(texture_usage(&pack, &texture, &counter), 3);
+        Ok(())
     }
 }

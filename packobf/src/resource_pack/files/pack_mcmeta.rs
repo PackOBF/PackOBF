@@ -1,10 +1,8 @@
 use crate::utils::clean_json_numbers;
 use serde::{Deserialize, Serialize};
 
-/**
-Mcdoc2rust isn't used here as servers may use custom fields for custom tools and mods that we do not want to remove.
-*/
-
+/// Pack metadata with typed overlay declarations. Flattened fields preserve
+/// custom metadata used by servers, mods, and external tools.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct PackMcmeta {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -38,8 +36,7 @@ pub struct OverlayEntry {
     extra: serde_json::Value,
 }
 
-// Versions are now decimal numbers, we can use either integer or two integers
-// for the number before the decimal point and the number after the decimal point.
+/// A pack format written as a major version or a `[major, minor]` pair.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(untagged)]
 pub enum PackVersion {
@@ -90,5 +87,50 @@ impl PackMcmeta {
         self.extra["filter"]["block"]
             .as_array()
             .is_some_and(|rules| !rules.is_empty())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::Value;
+
+    #[test]
+    fn pack_metadata_serialization_preserves_custom_fields() -> Result<(), serde_json::Error> {
+        let json = r#"{
+            "pack":{"description":"Demo","pack_format":55},
+            "overlays":{"tool_data":true,"entries":[
+                {"directory":"detail","formats":{
+                    "min_inclusive":[55,0],"max_inclusive":[55,2],"tool_note":"keep"
+                },"entry_note":"keep too"}
+            ]},
+            "custom":{"enabled":true}
+        }"#;
+        let metadata = PackMcmeta::from_json(json)?;
+
+        assert_eq!(
+            serde_json::from_str::<Value>(&metadata.to_string())?,
+            serde_json::from_str::<Value>(json)?
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn has_resource_filters_requires_a_nonempty_block_list() -> Result<(), serde_json::Error> {
+        for json in [
+            r#"{}"#,
+            r#"{"filter":{"block":[]}}"#,
+            r#"{"filter":{"block":"invalid"}}"#,
+        ] {
+            assert!(
+                !PackMcmeta::from_json(json)?.has_resource_filters(),
+                "{json}"
+            );
+        }
+        assert!(
+            PackMcmeta::from_json(r#"{"filter":{"block":[{"namespace":"demo"}]}}"#)?
+                .has_resource_filters()
+        );
+        Ok(())
     }
 }

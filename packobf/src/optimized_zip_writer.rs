@@ -27,6 +27,11 @@ struct Inner<W: Write + Seek> {
     cd_entries: Vec<CentralDirectoryEntry>,
 }
 
+/// Writes one local header and payload per distinct content hash. Each path
+/// still gets a central-directory entry pointing to its payload.
+///
+/// The archive omits metadata expected by standard ZIP readers. Call
+/// [`Self::finish`] after all files have been added to write the directory.
 pub struct OptimizedZipWriter<W: Write + Seek> {
     content_cache: DashMap<[u8; 32], CachedFileData>,
     inner: Arc<Mutex<Inner<W>>>,
@@ -59,7 +64,8 @@ impl<W: Write + Seek> OptimizedZipWriter<W> {
         if let Some(cached_data) = existing_match {
             let mut inner = self.inner.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
 
-            return self.record_entry(&mut inner, filename, cached_data);
+            Self::record_entry(&mut inner, filename, &cached_data);
+            return Ok(());
         }
         let uncompressed_size = data.len() as u32;
 
@@ -78,10 +84,11 @@ impl<W: Write + Seek> OptimizedZipWriter<W> {
 
         let mut inner = self.inner.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
 
-        // Check the cache again after we get the lock
+        // Another thread may have written this payload while we compressed it.
         let re_check = self.content_cache.get(&hash).map(|r| r.clone());
         if let Some(cached_data) = re_check {
-            return self.record_entry(&mut inner, filename, cached_data);
+            Self::record_entry(&mut inner, filename, &cached_data);
+            return Ok(());
         }
 
         // Record the precise start offset for the Local File Header
@@ -113,18 +120,14 @@ impl<W: Write + Seek> OptimizedZipWriter<W> {
             compressed_size
         };
 
-        // Insert into the hashmap so future identical files point here
-        inner.cd_entries.push(CentralDirectoryEntry {
-            filename: filename.to_string(),
-            compression_method: new_cache.compression_method,
-            compressed_size: new_cache.compressed_size,
-            header_offset: new_cache.header_offset,
-        });
+        Self::record_entry(&mut inner, filename, &new_cache);
         self.content_cache.insert(hash, new_cache);
 
         Ok(())
     }
 
+    // An empty result tells the caller to store the original bytes. Cache that
+    // result too, so another run can skip compression at the same or lower level.
     fn compress(
         data: &[u8],
         options: &Options,
@@ -133,68 +136,43 @@ impl<W: Write + Seek> OptimizedZipWriter<W> {
     ) -> Result<Vec<u8>, Error> {
         if let Some(cache) = cache
             && let Some(bytes) = cache
-                .with_item(hash, ItemType::Generic, |it| {
-                    (it.compression >= options.compression as u8)
-                        .then(|| it.data.clone())
+                .with_item(hash, ItemType::Generic, |item| {
+                    (item.compression >= options.compression as u8).then(|| item.data.clone())
                 })
                 .flatten()
-            {
-                return Ok(bytes);
-            }
-        let input_size = data.len();
-        Ok(match options.compression {
-            Compression::Fast => {
-                let mut out = libdeflater_deflate(data, 6)?;
-                let out_size = out.len();
-                if out_size > input_size {
-                    out = vec![];
-                }
-                if let Some(cache) = cache {
-                    cache.add_item_hash(
-                        *hash,
-                        &*out,
-                        Compression::Fast as u8,
-                        ItemType::Generic,
-                    );
-                }
-                out
-            }
-            Compression::Normal => {
-                let mut out = libdeflater_deflate(data, 12)?;
-                let out_size = out.len();
-                if out_size > input_size {
-                    out = vec![];
-                }
-                if let Some(cache) = cache {
-                    cache.add_item_hash(
-                        *hash,
-                        &*out,
-                        Compression::Normal as u8,
-                        ItemType::Generic,
-                    );
-                }
-                out
-            }
-        })
+        {
+            return Ok(bytes);
+        }
+        let level = match options.compression {
+            Compression::Fast => 6,
+            Compression::Normal => 12,
+        };
+        let mut out = libdeflater_deflate(data, level)?;
+        if out.len() > data.len() {
+            out = Vec::new();
+        }
+        if let Some(cache) = cache {
+            cache.add_item_hash(
+                *hash,
+                out.as_slice(),
+                options.compression as u8,
+                ItemType::Generic,
+            );
+        }
+        Ok(out)
     }
 
-    fn record_entry(
-        &self,
-        inner: &mut Inner<W>,
-        filename: &str,
-        data: CachedFileData,
-    ) -> io::Result<()> {
+    fn record_entry(inner: &mut Inner<W>, filename: &str, data: &CachedFileData) {
         inner.cd_entries.push(CentralDirectoryEntry {
             filename: filename.to_string(),
             compression_method: data.compression_method,
             compressed_size: data.compressed_size,
             header_offset: data.header_offset,
         });
-        Ok(())
     }
 
-    /// Writes the Central Directory and End of Central Directory (EOCD) records.
-    /// This finalizes the ZIP file, making it valid for CD-parsing tools.
+    /// Writes the central-directory and end-of-directory records, then flushes
+    /// the output. Call once after all calls to [`Self::add_file`] have finished.
     pub fn finish(&self) -> io::Result<()> {
         profile_scope!(std::any::type_name_of_val(&Self::finish));
         let mut inner_guard = self.inner.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -215,9 +193,9 @@ impl<W: Write + Seek> OptimizedZipWriter<W> {
             writer.write_u16::<LittleEndian>(0)?; // General purpose bit flag
             writer.write_u16::<LittleEndian>(entry.compression_method)?; // Compression method
             writer.write_u32::<LittleEndian>(0)?; // Last mod file time and date
-            writer.write_u32::<LittleEndian>(0)?; // Actual CRC-32
-            writer.write_u32::<LittleEndian>(entry.compressed_size)?; // Actual Compressed size
-            writer.write_u32::<LittleEndian>(0)?; // Actual Uncompressed size
+            writer.write_u32::<LittleEndian>(0)?; // Omitted CRC-32
+            writer.write_u32::<LittleEndian>(entry.compressed_size)?; // Compressed size
+            writer.write_u32::<LittleEndian>(0)?; // Omitted uncompressed size
             writer.write_u16::<LittleEndian>(filename_bytes.len() as u16)?; // File name length
             writer.write_u16::<LittleEndian>(0)?; // Extra field length
             writer.write_u16::<LittleEndian>(0)?; // File comment length
@@ -231,8 +209,6 @@ impl<W: Write + Seek> OptimizedZipWriter<W> {
 
         let cd_end_offset = writer.stream_position()? as u32;
         let cd_size = cd_end_offset - cd_start_offset;
-        // let total_entries = cd_entries.len() as u16;
-
         // Write End of Central Directory (EOCD) Record
         writer.write_u32::<LittleEndian>(0x06054b50)?; // EOCD Signature
         writer.write_u16::<LittleEndian>(u16::MAX)?; // Number of this disk
@@ -244,6 +220,82 @@ impl<W: Write + Seek> OptimizedZipWriter<W> {
         writer.write_u16::<LittleEndian>(0)?; // ZIP file comment length
 
         writer.flush()?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Cursor;
+
+    #[test]
+    fn add_file_records_two_paths_with_one_payload() -> io::Result<()> {
+        let writer = OptimizedZipWriter::new(Cursor::new(Vec::new()));
+        let options = Options::fast();
+        writer.add_file("first", b"x", &options, &None)?;
+        let size_after_first = writer.inner.lock().unwrap().writer.get_ref().len();
+
+        writer.add_file("second", b"x", &options, &None)?;
+
+        let inner = writer.inner.lock().unwrap();
+        assert_eq!(inner.writer.get_ref().len(), size_after_first);
+        assert_eq!(inner.cd_entries.len(), 2);
+        let first = &inner.cd_entries[0];
+        let second = &inner.cd_entries[1];
+        assert_eq!(first.filename, "first");
+        assert_eq!(second.filename, "second");
+        assert_eq!(first.header_offset, second.header_offset);
+        assert_eq!(first.compression_method, 0);
+        assert_eq!(second.compression_method, first.compression_method);
+        assert_eq!(second.compressed_size, 1);
+        Ok(())
+    }
+
+    #[test]
+    fn compress_reuses_only_sufficient_cache_levels() -> io::Result<()> {
+        let data = [b'a'; 128];
+        let hash = Sha256::digest(data).into();
+        let cache = Cache {
+            items: DashMap::new(),
+        };
+        let cached_bytes = b"cached";
+        cache.add_item_hash(
+            hash,
+            cached_bytes.as_slice(),
+            Compression::Fast as u8,
+            ItemType::Generic,
+        );
+        let cache = Some(cache);
+
+        assert_eq!(
+            OptimizedZipWriter::<Cursor<Vec<u8>>>::compress(
+                &data,
+                &Options::fast(),
+                &hash,
+                &cache
+            )?,
+            cached_bytes
+        );
+        let expected = libdeflater_deflate(&data, 12)?;
+        assert_eq!(
+            OptimizedZipWriter::<Cursor<Vec<u8>>>::compress(
+                &data,
+                &Options::normal(),
+                &hash,
+                &cache
+            )?,
+            expected
+        );
+        assert_eq!(
+            OptimizedZipWriter::<Cursor<Vec<u8>>>::compress(
+                &data,
+                &Options::fast(),
+                &hash,
+                &cache
+            )?,
+            expected
+        );
         Ok(())
     }
 }
