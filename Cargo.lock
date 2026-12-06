@@ -1359,7 +1359,7 @@ dependencies = [
 
 [[package]]
 name = "packobf_web"
-version = "0.1.0"
+version = "1.0.0-beta.1"
 dependencies = [
  "console_error_panic_hook",
  "getrandom 0.2.17",
@@ -1634,7 +1634,7 @@ dependencies = [
 
 [[package]]
 name = "rust"
-version = "0.0.1"
+version = "1.0.0-beta.1"
 dependencies = [
  "jni",
  "packobf",
