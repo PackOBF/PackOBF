@@ -23,11 +23,11 @@ mavenPublishing {
         name = "PackOBF"
         description = "An open-source Minecraft: Java Edition resource pack minimizer written in Rust."
         inceptionYear = "2026"
-        url = "https://github.com/LostEngine/PackOBF/"
+        url = "https://github.com/PackOBF/PackOBF/"
         licenses {
             license {
                 name = "The MIT License"
-                url = "https://github.com/LostEngine/PackOBF/blob/main/LICENSE.md"
+                url = "https://github.com/PackOBF/PackOBF/blob/main/LICENSE.md"
                 distribution = "repo"
             }
         }
@@ -39,9 +39,9 @@ mavenPublishing {
             }
         }
         scm {
-            url = "https://github.com/LostEngine/PackOBF/"
-            connection = "scm:git:git://github.com/LostEngine/PackOBF.git"
-            developerConnection = "scm:git:ssh://git@github.com/LostEngine/PackOBF.git"
+            url = "https://github.com/PackOBF/PackOBF/"
+            connection = "scm:git:git://github.com/PackOBF/PackOBF.git"
+            developerConnection = "scm:git:ssh://git@github.com/PackOBF/PackOBF.git"
         }
     }
 }
