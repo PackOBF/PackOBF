@@ -1,12 +1,22 @@
 {
   "packages": {
     ".": {
-      "release-type": "rust",
+      "release-type": "simple",
       "include-component-in-tag": false,
       "versioning-strategy": "prerelease",
       "prerelease": true,
       "prerelease-type": "beta",
       "extra-files": [
+        { "type": "toml", "path": "packobf/Cargo.toml", "jsonpath": "$.package.version" },
+        { "type": "toml", "path": "packobf_cli/Cargo.toml", "jsonpath": "$.package.version" },
+        { "type": "toml", "path": "packobf_gui/Cargo.toml", "jsonpath": "$.package.version" },
+        { "type": "toml", "path": "packobf_web/Cargo.toml", "jsonpath": "$.package.version" },
+        { "type": "toml", "path": "java/rust/Cargo.toml", "jsonpath": "$.package.version" },
+        {
+          "type": "toml",
+          "path": "Cargo.lock",
+          "jsonpath": "$.package[?(@.name.value === 'packobf' || @.name.value === 'packobf_cli' || @.name.value === 'packobf_gui' || @.name.value === 'packobf_web' || @.name.value === 'rust')].version"
+        },
         { "type": "generic", "path": "java/build.gradle.kts" },
         { "type": "generic", "path": "docs/usage/HOW_TO_USE_LIBRARY_DEVS.md" }
       ]
