@@ -12,7 +12,7 @@ typedef struct PackObfGui PackObfGui;
 
 typedef struct {
     uint8_t compression;         /* 0 Fast, 1 Normal */
-    uint8_t shader_compression;  /* 0 None, 1 Minify, 2 Minify and obfuscate */
+    uint8_t shader_compression;  /* 0 None, 1 Minify, 2 Conservative, 3 Balanced, 4 Aggressive */
     uint8_t sound_quality;       /* 0 Dynamic, 1 through 12 for -1 through 10 */
     uint8_t target_version;      /* 0 Any, otherwise the Minecraft pack format */
     uint8_t rename_files;

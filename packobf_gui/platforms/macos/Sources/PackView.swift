@@ -58,8 +58,8 @@ struct PackView: View {
         Section("Optimization settings") {
             choice("Compression", detail: "Global compression level for the resource pack.",
                    key: \.compression, options: Self.indexed(["Fast", "Normal"]))
-            choice("Shader compression (Experimental)", detail: "Parses GLSL core shaders to minify and obfuscate them.",
-                   key: \.shader_compression, options: Self.indexed(["None", "Minify", "Minify and obfuscate"]))
+            choice("Shader compression", detail: "Parses GLSL core shaders to minify and obfuscate them.",
+                   key: \.shader_compression, options: Self.indexed(["None", "Minify", "Conservative", "Balanced", "Aggressive"]))
             choice("Sound quality", detail: "Re-encodes sound files using libvorbis with the requested quality.",
                    key: \.sound_quality, options: Self.indexed(["Dynamic"] + (-1...10).map { String($0) }))
             choice("Target Minecraft version", detail: "Removes parts of the resource pack specific to other Minecraft versions.",

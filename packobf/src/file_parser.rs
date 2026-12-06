@@ -28,14 +28,15 @@ pub fn parse_resource_pack_files(
     logger: &UnboundedSender<LogMessage>,
     entries: Vec<(String, Vec<u8>)>,
     progress: Sender<Progress>,
-    process_runner: &ProcessRunner
+    process_runner: &ProcessRunner,
+    parse_shaders: bool,
 ) -> ResourcePack {
     let assets: ArrayQueue<Asset> = ArrayQueue::new(entries.len().max(1));
     let pack_mcmeta: Mutex<Option<PackMcmeta>> = Mutex::new(None);
 
     process_runner.install(|| {
         entries.par_iter().for_each(|(name, content)| {
-            parse_resource_pack_file(logger, &progress, name, content, &assets, &pack_mcmeta);
+            parse_resource_pack_file(logger, &progress, name, content, &assets, &pack_mcmeta, parse_shaders);
         });
     });
 
@@ -52,6 +53,7 @@ fn parse_resource_pack_file(
     content: &[u8],
     assets: &ArrayQueue<Asset>,
     pack_mcmeta: &Mutex<Option<PackMcmeta>>,
+    parse_shaders: bool,
 ) {
     let _ = progress.send(Progress::Parsing {
         current: name.to_string(),
@@ -200,6 +202,7 @@ fn parse_resource_pack_file(
                 Some(value) => value,
                 None => return,
             },
+            parse_shaders,
         ))).unwrap();
     } else if name.ends_with(".ogg") && get_type(name) == Some("sounds") {
         let (overlay, identifier) = parse_path(name);

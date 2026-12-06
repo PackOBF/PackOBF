@@ -12,8 +12,7 @@ once_cell = "1.21"
 oxipng = { version = "10.2.1" }
 dashmap = { version = "6.2", features = ["rayon"] }
 tokio = { version = "1.54", features = ["sync", "macros", "io-util", "rt", "time"] }
-glsl-lang = "0.8.1"
-smol_str = "0.3.6"
+mcglsl = { git = "https://github.com/PackOBF/MC-GLSL" }
 byteorder = "1.5"
 sha2 = "0.11"
 rayon = "1.12"

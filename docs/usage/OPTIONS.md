@@ -3,7 +3,7 @@
 <!-- TOC -->
 * [PackOBF Options](#packobf-options)
   * [Compression Level (`compression`)](#compression-level-compression)
-  * [Shader Compression (`shader_compression`) (Experimental/Deprecated)](#shader-compression-shader_compression-experimentaldeprecated)
+  * [Shader Compression (`shader_compression`)](#shader-compression-shader_compression)
   * [Rename files (`rename_files`)](#rename-files-rename_files)
   * [Block unzipping (`block_unzipping`)](#block-unzipping-block_unzipping)
   * [Corrupt PNG images (`corrupt_png_files`)](#corrupt-png-images-corrupt_png_files)
@@ -25,13 +25,30 @@ Used for any file in the resource pack and PNG images before being compressed in
 > You may not want to use the Ultra compression level if it's not for testing/benchmarking
 > as it will take a long time to compress for a result close to Best.
 
-## Shader Compression (`shader_compression`) (Experimental/Deprecated)
+## Shader Compression (`shader_compression`)
 
-| Shader compression   | Description                                                                |
-|----------------------|----------------------------------------------------------------------------|
-| None                 | No compression                                                             |
-| Minify               | Uses glsl_lang to parse and rewrite the shader without useless characters  |
-| Minify and obfuscate | Same as Minify but replaces names of variables/functions with smaller ones |
+The values match mcglsl's modes: lossless minification, or obfuscation with one of its profiles.
+
+| Shader compression | Value | Description                                                                                          |
+|--------------------|-------|------------------------------------------------------------------------------------------------------|
+| None               | 0     | No compression                                                                                       |
+| Minify             | 1     | Prints the shader without unnecessary characters; the shader structure is unchanged                  |
+| Conservative       | 2     | Minify, and renames private symbols (locals, parameters, and globals that no shared include uses)|
+| Balanced           | 3     | Conservative, plus coordinated renaming across includes and proven size-reducing rewrites |
+| Aggressive         | 4     | Balanced, plus further proven size-reducing structural rewrites                                      |
+
+Shaders are processed as overrides of vanilla shaders, using the vanilla shader metadata that mcglsl embeds for every
+supported version. Shared includes, files imported by vanilla shaders, and shaders whose rewrite cannot be proven safe
+are kept unchanged; the log says why. With `target_version`, shaders are processed for that version. Without it, a
+shader is rewritten only when all versions from 1.21.1 to 26.3 produce the same output.
+
+Shaders in overlays are supported. For each version, PackOBF processes the shaders that version actually loads: the
+base files plus the overlays active for it, in priority order. A file is rewritten only if every version that loads it
+produces the same text. For example, a base shader using `#moj_import` and a 26.3 overlay using `#include` are both
+processed. Overlays whose format range extends past the supported versions are only checked for supported versions,
+and the log says so. Files in directories that `pack.mcmeta` does not declare as overlays are kept unchanged. If
+`pack.mcmeta` has a `filter` block, shaders with imports are kept unchanged, because the filter can hide the vanilla
+files they import.
 
 ## Rename files (`rename_files`)
 

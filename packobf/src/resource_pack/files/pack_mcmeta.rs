@@ -81,4 +81,14 @@ impl PackMcmeta {
     pub const fn path(&self) -> &'static str {
         "pack.mcmeta"
     }
+
+    pub fn overlay_entries(&self) -> &[OverlayEntry] {
+        self.overlays.as_ref().and_then(|o| o.entries.as_deref()).unwrap_or_default()
+    }
+
+    pub fn has_resource_filters(&self) -> bool {
+        self.extra["filter"]["block"]
+            .as_array()
+            .is_some_and(|rules| !rules.is_empty())
+    }
 }

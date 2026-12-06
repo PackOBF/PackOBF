@@ -32,9 +32,7 @@ impl Settings {
             _ => return Err("Invalid compression"),
         };
         let shader_compression = match self.shader_compression {
-            0 => ShaderCompression::None,
-            1 => ShaderCompression::Minify,
-            2 => ShaderCompression::MinifyAndObfuscate,
+            value @ 0..=4 => ShaderCompression::from_u8(value),
             _ => return Err("Invalid shader compression"),
         };
         let sound_quality = [
@@ -228,7 +226,7 @@ mod tests {
         assert!(options.rename_files && options.corrupt_png_files && !options.block_unzipping);
 
         settings.compression = 0;
-        settings.shader_compression = 2;
+        settings.shader_compression = 3;
         settings.sound_quality = 12;
         settings.target_version = 97;
         settings.worker_threads = 256;
@@ -236,7 +234,7 @@ mod tests {
         assert!(matches!(options.compression, Compression::Fast));
         assert_eq!(
             options.shader_compression,
-            ShaderCompression::MinifyAndObfuscate
+            ShaderCompression::Balanced
         );
         assert_eq!(options.sound_quality, SoundQuality::Ten);
         assert_eq!(options.target_version, Some(MinecraftVersion::V26_3));

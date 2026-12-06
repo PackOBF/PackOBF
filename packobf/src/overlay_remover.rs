@@ -18,13 +18,7 @@ pub fn resolve_overlays(entries: &mut Vec<(String, Vec<u8>)>, target_version: Mi
         return;
     };
 
-    let mut priorities = HashMap::new();
-    for (index, overlay) in overlays.iter().enumerate() {
-        let priority = priorities.entry(overlay.directory.as_str()).or_insert(None);
-        if entry_matches(overlay, target_version as i32) {
-            *priority = Some(index + 1);
-        }
-    }
+    let priorities = overlay_priorities(&overlays, target_version as i32);
 
     let mut resolved: HashMap<String, (usize, Vec<u8>)> = HashMap::with_capacity(entries.len());
     for (path, bytes) in entries.drain(..) {
@@ -53,6 +47,19 @@ pub fn resolve_overlays(entries: &mut Vec<(String, Vec<u8>)>, target_version: Mi
     entries.extend(resolved.into_iter().map(|(path, (_, bytes))| (path, bytes)));
 }
 
+/// Every overlay directory with the priority it has for `target_major`
+/// (`None` when inactive). Later entries win; base files have priority 0.
+pub(crate) fn overlay_priorities(overlays: &[OverlayEntry], target_major: i32) -> HashMap<&str, Option<usize>> {
+    let mut priorities = HashMap::new();
+    for (index, overlay) in overlays.iter().enumerate() {
+        let priority = priorities.entry(overlay.directory.as_str()).or_insert(None);
+        if entry_matches(overlay, target_major) {
+            *priority = Some(index + 1);
+        }
+    }
+    priorities
+}
+
 const fn version(version: &PackVersion) -> (i32, i32) {
     match version {
         PackVersion::Integer(major) => (*major, 0),
@@ -60,7 +67,7 @@ const fn version(version: &PackVersion) -> (i32, i32) {
     }
 }
 
-fn entry_matches(entry: &OverlayEntry, target_major: i32) -> bool {
+pub(crate) fn entry_matches(entry: &OverlayEntry, target_major: i32) -> bool {
     let target = (target_major, 0);
     if let Some(formats) = &entry.formats {
         return match formats {

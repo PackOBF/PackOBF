@@ -31,14 +31,22 @@ impl Controls {
         );
         let shader = Choice::new(
             &group,
-            "Shader compression (Experimental)",
+            "Shader compression",
             "Parses GLSL core shaders to minify and obfuscate them.",
             &[
                 ("None", ShaderCompression::None),
                 ("Minify", ShaderCompression::Minify),
                 (
-                    "Minify and obfuscate",
-                    ShaderCompression::MinifyAndObfuscate,
+                    "Conservative",
+                    ShaderCompression::Conservative,
+                ),
+                (
+                    "Balanced",
+                    ShaderCompression::Balanced,
+                ),
+                (
+                    "Aggressive",
+                    ShaderCompression::Aggressive,
                 ),
             ],
             0,

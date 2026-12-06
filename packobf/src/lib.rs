@@ -8,7 +8,6 @@ pub mod overlay_remover;
 pub mod profiler;
 pub mod renamer;
 pub mod resource_pack;
-pub mod shader_minifier;
 pub mod usage_checker;
 pub mod utils;
 pub mod version;
@@ -21,7 +20,7 @@ use crate::options::Options;
 use crate::process_runner::ProcessRunner;
 use crate::resource_pack::files::asset_texture::AssetTexture;
 use crate::resource_pack::files::atlas::Atlas;
-use crate::resource_pack::files::shader::Shader;
+use crate::resource_pack::files::shader::{self, Shader};
 use crate::resource_pack::identifier::Identifier;
 use crate::resource_pack::mapping;
 use crate::resource_pack::mapping::{IdUsageCounter, Mapping};
@@ -65,7 +64,8 @@ pub fn process_zip(
 
     let process_runner = ProcessRunner::new(options.num_threads)?;
 
-    let mut pack = file_parser::parse_resource_pack_files(logger, entries, progress.clone(), &process_runner);
+    let parse_shaders = options.shader_compression != options::ShaderCompression::None;
+    let mut pack = file_parser::parse_resource_pack_files(logger, entries, progress.clone(), &process_runner, parse_shaders);
 
     if options.target_version.is_some() {
         if let Some(mcmeta) = &mut pack.pack_mcmeta {
@@ -177,76 +177,119 @@ fn build_pack(
             };
         }
 
-        pack.assets.into_par_iter().for_each(|asset: Asset| {
-            let (name, bytes): (String, Cow<'_, [u8]>) = match asset {
-                Asset::AssetTexture(x) => {
-                    let name = resolve_asset_path(x.path());
+        let (shaders, assets): (Vec<Asset>, Vec<Asset>) =
+            pack.assets.into_iter().partition(|asset| matches!(asset, Asset::Shader(_)));
+        let shaders: Vec<Shader> = shaders
+            .into_iter()
+            .filter_map(|asset| match asset {
+                Asset::Shader(mut shader) => {
+                    shader.path = resolve_asset_path(shader.path);
+                    Some(shader)
+                },
+                _ => None,
+            })
+            .collect();
+        let json_names = shader_json_names(&assets);
+        rayon::join(
+            || {
+                for (path, bytes) in shader::optimize_shaders(shaders, json_names, pack.pack_mcmeta.as_ref(), options, logger) {
+                    let name = resolve_asset_path(path);
                     send_progress!(name);
-                    let bytes = x.texture.optimize(options, logger, cache, &name);
-                    (name, Cow::Owned(bytes))
+                    if let Err(e) = writer.add_file(&name, &bytes, options, cache) {
+                        let _ = logger.send(LogMessage {
+                            level: LogLevel::Error,
+                            message: format!("Failed to add item {name} to archive: {e}"),
+                        });
+                    }
                 }
-                Asset::UnknownTexture(x) => {
-                    let name = resolve_asset_path(x.path);
-                    send_progress!(name);
-                    let bytes = x.texture.optimize(options, logger, cache, &name);
-                    (name, Cow::Owned(bytes))
-                }
-                Asset::Sound(x) => {
-                    let name = resolve_asset_path(x.path());
-                    send_progress!(name);
-                    (name, Cow::Owned(x.optimize(options, logger, cache)))
-                }
-                Asset::Shader(x) => {
-                    let name = resolve_asset_path(x.path);
-                    send_progress!(name);
-                    let bytes = Shader::optimize(&name, x.content, options, logger).into_bytes();
-                    (name, Cow::Owned(bytes))
-                }
-                Asset::Model(x) => {
-                    json_file!(x)
-                }
-                Asset::Json(x) => {
-                    let name = resolve_generic_asset_path(x.path);
-                    send_progress!(name);
-                    (name, Cow::Owned(x.content.to_string().into_bytes()))
-                }
-                Asset::Blockstate(x) => {
-                    json_file!(x)
-                }
-                Asset::Font(x) => {
-                    json_file!(x)
-                }
-                Asset::Item(x) => {
-                    json_file!(x)
-                }
-                Asset::SoundDefinitions(x) => {
-                    json_file!(x)
-                }
-                Asset::Atlas(x) => {
-                    json_file!(x)
-                }
-                Asset::Lang(x) => {
-                    json_file!(x)
-                }
-                Asset::UnknownFile(x) => {
-                    let name = resolve_generic_asset_path(x.path);
-                    send_progress!(name);
-                    (name, Cow::Owned(x.bytes))
-                }
-            };
+            },
+            || {
+                assets.into_par_iter().for_each(|asset: Asset| {
+                    let (name, bytes): (String, Cow<'_, [u8]>) = match asset {
+                        Asset::AssetTexture(x) => {
+                            let name = resolve_asset_path(x.path());
+                            send_progress!(name);
+                            let bytes = x.texture.optimize(options, logger, cache, &name);
+                            (name, Cow::Owned(bytes))
+                        }
+                        Asset::UnknownTexture(x) => {
+                            let name = resolve_asset_path(x.path);
+                            send_progress!(name);
+                            let bytes = x.texture.optimize(options, logger, cache, &name);
+                            (name, Cow::Owned(bytes))
+                        }
+                        Asset::Sound(x) => {
+                            let name = resolve_asset_path(x.path());
+                            send_progress!(name);
+                            (name, Cow::Owned(x.optimize(options, logger, cache)))
+                        }
+                        Asset::Shader(x) => {
+                            // Shaders were moved out of `assets` above.
+                            let name = resolve_asset_path(x.path);
+                            send_progress!(name);
+                            (name, Cow::Owned(x.content.into_bytes()))
+                        }
+                        Asset::Model(x) => {
+                            json_file!(x)
+                        }
+                        Asset::Json(x) => {
+                            let name = resolve_generic_asset_path(x.path);
+                            send_progress!(name);
+                            (name, Cow::Owned(x.content.to_string().into_bytes()))
+                        }
+                        Asset::Blockstate(x) => {
+                            json_file!(x)
+                        }
+                        Asset::Font(x) => {
+                            json_file!(x)
+                        }
+                        Asset::Item(x) => {
+                            json_file!(x)
+                        }
+                        Asset::SoundDefinitions(x) => {
+                            json_file!(x)
+                        }
+                        Asset::Atlas(x) => {
+                            json_file!(x)
+                        }
+                        Asset::Lang(x) => {
+                            json_file!(x)
+                        }
+                        Asset::UnknownFile(x) => {
+                            let name = resolve_generic_asset_path(x.path);
+                            send_progress!(name);
+                            (name, Cow::Owned(x.bytes))
+                        }
+                    };
 
-            if let Err(e) = writer.add_file(&name, &bytes, options, cache) {
-                let _ = logger.send(LogMessage {
-                    level: LogLevel::Error,
-                    message: format!("Failed to add item {name} to archive: {e}"),
+                    if let Err(e) = writer.add_file(&name, &bytes, options, cache) {
+                        let _ = logger.send(LogMessage {
+                            level: LogLevel::Error,
+                            message: format!("Failed to add item {name} to archive: {e}"),
+                        });
+                    }
                 });
-            }
-        });
+            },
+        );
 
         if let Some(ref mcmeta) = pack.pack_mcmeta {
             let _ = writer.add_file(mcmeta.path(), mcmeta.to_string().as_bytes(), options, cache);
         }
     });
+}
+
+/// Identifier-like strings of JSON under `shaders/` and `post_effect/`: the
+/// game looks them up by string, so shader obfuscation must keep them.
+fn shader_json_names(assets: &[Asset]) -> std::collections::BTreeSet<String> {
+    let mut names = std::collections::BTreeSet::new();
+    for asset in assets {
+        if let Asset::Json(x) = asset
+            && matches!(get_type(&x.path), Some("shaders" | "post_effect"))
+        {
+            mcglsl::pack::add_json_strings(&x.content, &mut names);
+        }
+    }
+    names
 }
 
 fn load_cache(logger: &UnboundedSender<LogMessage>, cache_file: &Option<String>) -> Option<Cache> {

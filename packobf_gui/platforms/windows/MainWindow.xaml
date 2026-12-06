@@ -114,14 +114,16 @@
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Style="{StaticResource RowLabel}">
-                            <TextBlock Text="Shader compression (Experimental)" TextWrapping="Wrap" />
+                            <TextBlock Text="Shader compression" TextWrapping="Wrap" />
                             <TextBlock Text="Parses GLSL core shaders to minify and obfuscate them." Style="{StaticResource Description}" />
                         </StackPanel>
                         <ComboBox x:Name="Shader" Grid.Column="1" VerticalAlignment="Center"
-                                  MinWidth="110" AutomationProperties.Name="Shader compression (Experimental)">
+                                  MinWidth="110" AutomationProperties.Name="Shader compression">
                             <ComboBoxItem Content="None" />
                             <ComboBoxItem Content="Minify" />
-                            <ComboBoxItem Content="Minify and obfuscate" />
+                            <ComboBoxItem Content="Conservative" />
+                            <ComboBoxItem Content="Balanced" />
+                            <ComboBoxItem Content="Aggressive" />
                         </ComboBox>
                     </Grid>
                     <Grid Style="{StaticResource SettingsRow}">

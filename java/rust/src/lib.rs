@@ -45,12 +45,7 @@ pub extern "system" fn Java_dev_misieur_packobf_Native_optimizeZip<'caller>(
 
             Options {
                 compression: Compression::from_u8(comp_val.try_into().unwrap_or(0)),
-                shader_compression: match shader_comp_val {
-                    0 => ShaderCompression::None,
-                    1 => ShaderCompression::Minify,
-                    2 => ShaderCompression::MinifyAndObfuscate,
-                    _ => ShaderCompression::None
-                },
+                shader_compression: ShaderCompression::from_u8(shader_comp_val.try_into().unwrap_or(0)),
                 sound_quality: match sound_qual_val {
                     -1 => SoundQuality::MinusOne,
                     0 => SoundQuality::Zero,

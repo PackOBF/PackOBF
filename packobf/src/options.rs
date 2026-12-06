@@ -5,28 +5,28 @@ use serde::Deserialize;
 #[derive(Parser, Clone, Debug, Deserialize)]
 #[group(id = "options")]
 pub struct Options {
-    /// -c/--compression
+    // -c/--compression
     #[arg(short('c'), long, value_enum, default_value_t = Compression::Normal)]
     pub compression: Compression,
-    /// -S/--shader-compression
+    // -S/--shader-compression
     #[arg(short('S'), long, value_enum, default_value_t = ShaderCompression::None)]
     pub shader_compression: ShaderCompression,
-    /// -s/--sound-quality
+    // -s/--sound-quality
     #[arg(short('s'), long, value_enum, allow_negative_numbers = true, default_value_t = SoundQuality::Dynamic)]
     pub sound_quality: SoundQuality,
-    /// -r/--rename-files
+    // -r/--rename-files
     #[arg(short('r'), long)]
     pub rename_files: bool,
-    /// -b/--block-unzipping
+    // -b/--block-unzipping
     #[arg(short('b'), long)]
     pub block_unzipping: bool,
-    /// -C/--corrupt-png-files
+    // -C/--corrupt-png-files
     #[arg(short('C'), long)]
     pub corrupt_png_files: bool,
-    /// -n/num_threads
+    // -n/num_threads
     #[arg(short('n'), long)]
     pub num_threads: Option<usize>,
-    /// -t/--target-version
+    // -t/--target-version
     #[arg(short('t'), long)]
     pub target_version: Option<MinecraftVersion>,
 }
@@ -104,11 +104,40 @@ impl Compression {
 }
 
 #[repr(u8)]
-#[derive(ValueEnum, Clone, Debug, PartialEq, Deserialize)]
+#[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 pub enum ShaderCompression {
+    /// Shaders are copied unchanged.
     None = 0,
+    /// Lossless minification: the shader structure is unchanged.
     Minify = 1,
-    MinifyAndObfuscate = 2,
+    /// Minify, and rename private symbols (locals, parameters, and globals no shared include uses).
+    Conservative = 2,
+    /// Conservative, plus coordinated renaming across includes and proven size-reducing rewrites.
+    Balanced = 3,
+    /// Balanced, plus further proven size-reducing structural rewrites.
+    Aggressive = 4,
+}
+
+impl ShaderCompression {
+    pub const fn from_u8(value: u8) -> Self {
+        match value {
+            1 => Self::Minify,
+            2 => Self::Conservative,
+            3 => Self::Balanced,
+            4 => Self::Aggressive,
+            _ => Self::None,
+        }
+    }
+
+    /// The mcglsl obfuscation profile, or `None` when shaders are not obfuscated.
+    pub const fn profile(self) -> Option<mcglsl::Profile> {
+        match self {
+            Self::None | Self::Minify => None,
+            Self::Conservative => Some(mcglsl::Profile::Conservative),
+            Self::Balanced => Some(mcglsl::Profile::Balanced),
+            Self::Aggressive => Some(mcglsl::Profile::Aggressive),
+        }
+    }
 }
 
 #[derive(ValueEnum, Clone, Debug, PartialEq, Deserialize)]

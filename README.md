@@ -9,6 +9,8 @@ wrong value types in JSON files and malformed PNG/OGG files.
 
 ## Usage
 
+### CLI
+
 PackOBF comes with a command-line interface, here is how to use it:
 
 ```
@@ -21,13 +23,14 @@ Options:
   -l, --log-level <LOG_LEVEL>                    [default: info] [possible values: info, warning, error, none]
       --cache-file <CACHE_FILE>                  
   -c, --compression <COMPRESSION>                [default: normal] [possible values: fast, normal]
-      --shader-compression <SHADER_COMPRESSION>  [default: minify] [possible values: none, minify, minify-and-obfuscate]
-      --rename-files                             
-      --block-unzipping                          
-      --corrupt-png-files                        
-      --num-threads <NUM_THREADS>                
-      --target-version <TARGET_VERSION>          [possible values: v1-21-1, v1-21-2, v1-21-4, v1-21-5, v1-21-6, v1-21-7, v1-21-9, v1-21-11, v26-1, v26-2, v26-3]
-  -h, --help                                     Print help
+  -S, --shader-compression <SHADER_COMPRESSION>  [default: none] [possible values: none, minify, conservative, balanced, aggressive]
+  -s, --sound-quality <SOUND_QUALITY>            [default: dynamic] [possible values: dynamic, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+  -r, --rename-files                             
+  -b, --block-unzipping                          
+  -C, --corrupt-png-files                        
+  -n, --num-threads <NUM_THREADS>                
+  -t, --target-version <TARGET_VERSION>          [possible values: v1-21-1, v1-21-2, v1-21-4, v1-21-5, v1-21-6, v1-21-7, v1-21-9, v1-21-11, v26-1, v26-2, v26-3]
+  -h, --help                                     Print help (see more with '--help')
   -V, --version                                  Print version
 ```
 
@@ -35,9 +38,10 @@ Options:
 > Using `--preset` is a good choice when trying PackOBF for the first time, possible values are: `fast`, `normal`, and
 `best`.
 
-~~Alternatively, you can use PackOBF in your browser at https://packobf.misieur.me/ however, it will be way slower than
-the native app
-because of internet browser restrictions.~~ PackOBF on internet browsers is deprecated.
+### Web
+
+Alternatively, you can use PackOBF in your browser at https://packobf.misieur.me/ however, it will be slower and miss some features compared to the native app
+because of internet browser restrictions.
 
 > [!NOTE]
 > See [OPTIONS](/docs/usage/OPTIONS.md) for more information about each option.
@@ -56,7 +60,7 @@ already the default one, spaces and line breaks.
 
 ### PNG Files
 
-PackOBF uses [an oxipng fork](https://github.com/LostEngine/oxipng) to losslessly minimize PNG files.  
+PackOBF uses [an oxipng fork](https://github.com/PackOBF/oxipng) to losslessly minimize PNG files.  
 Moreover, if you enable the *Corrupt PNG Files* option (`--corrupt-png-files`), your PNG images will be
 corrupted and unreadable for lots of image software except for Minecraft, and they will have some bytes removed.
 
@@ -76,19 +80,23 @@ PackOBF is able to rename resource pack overlays, models, textures and sounds th
 smaller names (example: `assets/_/textures/i/a.png` instead of `assets/minecraft/textures/item/my_cool_item.png`) while
 keeping everything working.
 
-### Core Shaders (Experimental/Deprecated)
+### Shaders
 
-PackOBF is able to parse core shaders, minify them, rename variables and functions to short names. It can be enabled
-using the `--shader-compression [none, minify, minify-and-obfuscate]` option, `minify-and-obfuscate` will rename 
-variables and functions which might break your shaders, while `minify` does not.
+PackOBF minifies and obfuscates core and post shaders with [mcglsl](https://github.com/PackOBF/MC-GLSL). Enable it
+with `--shader-compression [none, minify, conservative, balanced, aggressive]`. `minify`
+removes characters without changing the shader structure. The other values are mcglsl's obfuscation profiles. They
+rename symbols and apply proven size-reducing rewrites, from `conservative` (private symbols only) to `aggressive`.
+Shaders are treated as overrides of vanilla: files that vanilla shaders import, and shaders whose rewrite cannot be
+proven safe by MC-GLSL, keep their original bytes. With `--target-version`, shaders are processed for that version. Without it,
+a shader is rewritten only when every supported version give the same result. Shaders in overlays are
+processed per version, using the files each version actually loads.
 
 ## License
 
 PackOBF is open-source software (OSS) distributed under the MIT license. See [`LICENSE.md`](LICENSE.md) for complete license.
 
 > [!NOTE]
-> No code from any other project has been "stolen" or used as inspiration, all researches were made using public server
-resource packs and online resources such as [ImHex](https://github.com/werwolv/imhex).
+> No code from any other project has been "stolen" or used as inspiration, all researches were made using public server resource packs and online resources such as [ImHex](https://github.com/werwolv/imhex).
 
 ## How to use the library (for developers)
 
@@ -96,7 +104,7 @@ See [How to use the library (for developers)](docs/usage/HOW_TO_USE_LIBRARY_DEVS
 
 
 ## Building from source
-Install Rust on using https://rustup.rs/.
+Install the Rust toolchain (see https://rustup.rs/).
 
 ### CLI
 ```shell
@@ -105,3 +113,8 @@ cargo build -r -p packobf_cli
 
 ### GUI
 See the [desktop build instructions](packobf_gui/README.md) for Linux, macOS, and Windows.
+
+
+## AI usage
+
+Most of the code in the packobf rust crate was written by hand, however some optional parts of packobf were written using LLMs: the GUI, the MC-GLSL library used to minify/parse/validate/obfuscate Minecraft shaders, and development tools that are never published (mcdoc2rust, mc-test-resource-pack). If you don't want to use code that could be considered as "AI Slop", use the CLI version without the `shader_compression` option.
