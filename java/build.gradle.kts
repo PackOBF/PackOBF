@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "me.misieur"
-version = "0.3.0-beta.3"
+version = "1.0.0-beta.1"
 
 java {
     toolchain {
