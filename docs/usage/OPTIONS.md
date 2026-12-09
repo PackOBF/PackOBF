@@ -4,6 +4,7 @@
 * [PackOBF Options](#packobf-options)
   * [Compression Level (`compression`)](#compression-level-compression)
   * [Shader Compression (`shader_compression`)](#shader-compression-shader_compression)
+  * [Sound Quality (`sound_quality`)](#sound-quality-sound_quality)
   * [Rename files (`rename_files`)](#rename-files-rename_files)
   * [Block unzipping (`block_unzipping`)](#block-unzipping-block_unzipping)
   * [Corrupt PNG images (`corrupt_png_files`)](#corrupt-png-images-corrupt_png_files)
@@ -49,6 +50,25 @@ processed. Overlays whose format range extends past the supported versions are o
 and the log says so. Files in directories that `pack.mcmeta` does not declare as overlays are kept unchanged. If
 `pack.mcmeta` has a `filter` block, shaders with imports are kept unchanged, because the filter can hide the vanilla
 files they import.
+
+## Sound Quality (`sound_quality`)
+
+Re-encodes `.ogg` sound files to mono using `libvorbis` in quality-based VBR mode at the requested quality level. If a
+sound cannot be decoded or encoded, a warning is logged and the original file is kept unchanged. See more about vorbis quality at https://en.wikipedia.org/wiki/Vorbis#Technical_details.
+
+| Sound quality | Description                                                                            |
+|---------------|----------------------------------------------------------------------------------------|
+| Dynamic       | Default. Chooses a quality level automatically based on the sound's duration           |
+| `-1` to `10`  | Fixed `libvorbis` VBR quality level (`-1` is the lowest quality, `10` is the highest)  |
+
+When `Dynamic` is selected, the quality level is chosen from the sound duration:
+
+| Duration           | Quality |
+|--------------------|---------|
+| `< 2 s`            | `1` (~80 kbit/s)     |
+| `2 s` – `< 10 s`   | `2` (~96 kbit/s)    |
+| `10 s` – `< 120 s` | `3` (~112 kbit/s)    |
+| `>= 120 s`         | `4` (~128 kbit/s)    |
 
 ## Rename files (`rename_files`)
 
