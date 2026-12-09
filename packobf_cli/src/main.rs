@@ -137,7 +137,7 @@ pub async fn run_progress_loop(
             Progress::Idle => {
                 if current_stage != 1 {
                     println!(
-                        "{} {} Initializing...",
+                        "{} {} Initializing…",
                         style("[1/5]").bold().dim(),
                         LOOKING_GLASS
                     );
@@ -151,7 +151,7 @@ pub async fn run_progress_loop(
                     print_finished_stage(&mut current_pb, "Initialized", stage_started);
                     clear_current(&mut current_pb);
                     println!(
-                        "{} {} Reading archive...",
+                        "{} {} Reading archive…",
                         style("[2/5]").bold().dim(),
                         TRUCK
                     );
@@ -178,7 +178,7 @@ pub async fn run_progress_loop(
 
                     clear_current(&mut current_pb);
                     println!(
-                        "{} {} Parsing resource files...",
+                        "{} {} Parsing resource files…",
                         style("[3/5]").bold().dim(),
                         CLIP
                     );
@@ -207,7 +207,7 @@ pub async fn run_progress_loop(
 
                     clear_current(&mut current_pb);
                     println!(
-                        "{} {} Optimizing resource pack...",
+                        "{} {} Optimizing resource pack…",
                         style("[4/5]").bold().dim(),
                         OPTIMIZING
                     );
@@ -234,7 +234,7 @@ pub async fn run_progress_loop(
 
                     clear_current(&mut current_pb);
                     println!(
-                        "{} {} Finishing...",
+                        "{} {} Finishing…",
                         style("[5/5]").bold().dim(),
                         BUILDING
                     );

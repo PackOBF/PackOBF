@@ -49,8 +49,8 @@ import java.util.Optional;
                 (level, message) -> System.out.println(level.name().toUpperCase(Locale.ROOT) + ": " + message), // Message logger
                 progress -> { // Progress logger (can be used in bossbar, for example)
                     switch (progress) {
-                        case IdleProgress p -> System.out.println("Initializing...");
-                        case ReadingZipProgress p -> System.out.println("Reading resource pack... " + p.current() + "/" + p.total());
+                        case IdleProgress p -> System.out.println("Initializing…");
+                        case ReadingZipProgress p -> System.out.println("Reading resource pack… " + p.current() + "/" + p.total());
                 ...
                     }
                 },
