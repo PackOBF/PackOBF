@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0-beta.1](https://github.com/PackOBF/PackOBF/compare/v1.0.0-beta.1...v1.1.0-beta.1) (2026-12-09)
+
+
+### Features
+
+* **cli:** use the ellipsis symbole for progress ([13b4f0f](https://github.com/PackOBF/PackOBF/commit/13b4f0f2f651e92752f03aeb6bd277344f0cf743))
+
 ## [1.0.0-beta.1](https://github.com/PackOBF/PackOBF/compare/v1.0.0-beta.1...v1.0.0-beta.1) (2026-12-06)
 
 
