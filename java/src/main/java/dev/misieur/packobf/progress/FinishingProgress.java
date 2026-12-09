@@ -11,7 +11,4 @@ public final class FinishingProgress extends Progress {
     public State state() {
         return State.FINISHING;
     }
-
-    public record Current(String name, int index) {
-    }
 }
