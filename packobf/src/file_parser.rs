@@ -215,12 +215,6 @@ fn parse_resource_pack_file(
 fn json_file(logger: &UnboundedSender<LogMessage>, assets: &ArrayQueue<Asset>, name: &str, content: &[u8]) {
     match serde_json::from_slice(content) {
         Ok(value) => {
-            let _ = logger.send(
-                LogMessage {
-                    level: Info,
-                    message: format!("JSON file: {}", name)
-                }
-            );
             assets.push(Asset::Json(Json::new(name.to_owned(), value))).unwrap();
         }
         Err(e) => {
