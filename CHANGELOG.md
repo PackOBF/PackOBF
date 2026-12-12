@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.0.0-beta.2](https://github.com/PackOBF/PackOBF/compare/v1.0.0-beta.1...v1.0.0-beta.2) (2026-12-12)
+
+
+### Features
+
+* **cli:** use the ellipsis symbole for progress ([13b4f0f](https://github.com/PackOBF/PackOBF/commit/13b4f0f2f651e92752f03aeb6bd277344f0cf743))
+* **java:** Add Java 8 compatibility ([2094e63](https://github.com/PackOBF/PackOBF/commit/2094e639010a372f8065659d1378c00339bd0393))
+
+
+### Bug Fixes
+
+* **packobf:** remove debug log for JSON files ([79bac26](https://github.com/PackOBF/PackOBF/commit/79bac26d5079989df26284bc8aa2be97fe7f51c8))
+* **release-please:** fix versioning strategy ([e76da63](https://github.com/PackOBF/PackOBF/commit/e76da63b073f76a9095072599a1ddbc9597751fd))
+
 ## [1.0.0-beta.1](https://github.com/PackOBF/PackOBF/compare/v1.0.0-beta.1...v1.0.0-beta.1) (2026-12-06)
 
 
