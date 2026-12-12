@@ -58,11 +58,14 @@ public class Native {
         OS os = OS.forName(System.getProperty("os.name"));
         Architecture arch = Architecture.current();
 
-        String libName = switch (os) {
-            case WINDOWS -> "rust.dll";
-            case LINUX -> "librust.so";
-            case MACOS -> "librust.dylib";
-        };
+        String libName;
+        if (os == OS.WINDOWS) {
+            libName = "rust.dll";
+        } else if (os == OS.LINUX) {
+            libName = "rust.so";
+        } else { // MACOS
+            libName = "librust.dylib";
+        }
 
         String resourcePath = "/packobf-natives/"
                 + os.name().toLowerCase(Locale.ROOT)
@@ -71,7 +74,7 @@ public class Native {
                 + "/"
                 + libName;
         Path tempDir = Files.createTempDirectory("packobf-native-");
-        Path extracted = Utils.extractFile(resourcePath, tempDir);
+        Path extracted = Utils.extractFile(Native.class, resourcePath, tempDir);
         extracted.toFile().setReadable(true);
         extracted.toFile().setExecutable(true);
 

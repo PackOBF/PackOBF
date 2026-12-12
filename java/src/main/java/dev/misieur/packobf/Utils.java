@@ -8,7 +8,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 
 public class Utils {
-    public static Path extractFile(String resourcePath, Path targetDir) throws IOException {
+    public static Path extractFile(Class<?> resourceClass, String resourcePath, Path targetDir) throws IOException {
         Files.createDirectories(targetDir);
 
         String fileName = Paths.get(resourcePath).getFileName().toString();
@@ -16,9 +16,7 @@ public class Utils {
 
         if (Files.exists(targetFile)) return targetFile;
 
-        try (InputStream in = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE)
-                .getCallerClass()
-                .getResourceAsStream(resourcePath)) {
+        try (InputStream in = resourceClass.getResourceAsStream(resourcePath)) {
 
             if (in == null) {
                 throw new FileNotFoundException(resourcePath);

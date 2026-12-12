@@ -62,21 +62,28 @@ public class PackOBF {
                         options.numThreads().orElse(0),
                         options.targetVersion().map(MinecraftVersion::id).orElse(0)
                 ),
-                (level, message) -> logCallback.onLog(switch (level) {
-                    case 0 -> LogLevel.INFO;
-                    case 1 -> LogLevel.WARNING;
-                    default -> LogLevel.ERROR;
-                }, message),
+                (level, message) -> {
+                    LogLevel logLevel;
+                    if (level == 0) {
+                        logLevel = LogLevel.INFO;
+                    } else if (level == 1) {
+                        logLevel = LogLevel.WARNING;
+                    } else {
+                        logLevel = LogLevel.ERROR;
+                    }
+                    logCallback.onLog(logLevel, message);
+                },
                 (state, current, total, currentString) -> {
-                    switch (state) {
-                        case 0 -> progressCallback.onProgress(new IdleProgress());
-                        case 1 -> progressCallback.onProgress(new ReadingZipProgress(current, total));
-                        case 2 -> progressCallback.onProgress(new ParsingProgress(currentString));
-                        case 3 ->
-                                progressCallback.onProgress(new FinishingProgress());
-                        case 4 -> progressCallback.onProgress(new DoneProgress());
-                        default -> {
-                        }
+                    if (state == 0) {
+                        progressCallback.onProgress(new IdleProgress());
+                    } else if (state == 1) {
+                        progressCallback.onProgress(new ReadingZipProgress(current, total));
+                    } else if (state == 2) {
+                        progressCallback.onProgress(new ParsingProgress(currentString));
+                    } else if (state == 3) {
+                        progressCallback.onProgress(new FinishingProgress());
+                    } else if (state == 4) {
+                        progressCallback.onProgress(new DoneProgress());
                     }
                 },
                 cacheFile != null ? cacheFile.toAbsolutePath().toString() : null

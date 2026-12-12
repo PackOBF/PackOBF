@@ -1,6 +1,6 @@
 package dev.misieur.packobf.progress;
 
-public abstract sealed class Progress permits IdleProgress, ReadingZipProgress, ParsingProgress, OptimizingProgress, FinishingProgress, DoneProgress {
+public abstract class Progress {
     private State state;
 
     public abstract State state();
