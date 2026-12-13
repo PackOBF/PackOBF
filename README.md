@@ -41,6 +41,7 @@
   </sub>
 </div>
 
+<br>
 PackOBF parses resource pack files the same way Minecraft does to reduce archive size and report issues in JSON, PNG,
 and OGG files, such as missing required fields, wrong JSON value types, unresolved or unused asset references, and
 malformed media.
