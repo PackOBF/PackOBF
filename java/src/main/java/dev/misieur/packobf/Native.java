@@ -62,7 +62,7 @@ public class Native {
         if (os == OS.WINDOWS) {
             libName = "rust.dll";
         } else if (os == OS.LINUX) {
-            libName = "rust.so";
+            libName = "librust.so";
         } else { // MACOS
             libName = "librust.dylib";
         }
