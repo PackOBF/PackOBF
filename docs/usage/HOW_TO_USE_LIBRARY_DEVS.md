@@ -22,11 +22,11 @@ dependencies {
 Using PackOBF
 ```java
 ...
-import dev.misieur.packobf.PackOBF;
-import dev.misieur.packobf.options.Compression;
-import dev.misieur.packobf.options.Options;
-import dev.misieur.packobf.options.ShaderCompression;
-import dev.misieur.packobf.progress.*;
+import me.misieur.packobf.PackOBF;
+import me.misieur.packobf.options.Compression;
+import me.misieur.packobf.options.Options;
+import me.misieur.packobf.options.ShaderCompression;
+import me.misieur.packobf.progress.*;
 
 import java.io.IOException;
 import java.nio.file.Path;

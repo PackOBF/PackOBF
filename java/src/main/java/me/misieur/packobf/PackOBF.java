@@ -1,12 +1,13 @@
-package dev.misieur.packobf;
+package me.misieur.packobf;
 
-import dev.misieur.packobf.annotations.NotNull;
-import dev.misieur.packobf.annotations.Nullable;
-import dev.misieur.packobf.log.LogCallback;
-import dev.misieur.packobf.log.LogLevel;
-import dev.misieur.packobf.options.MinecraftVersion;
-import dev.misieur.packobf.options.Options;
+import me.misieur.packobf.annotations.NotNull;
+import me.misieur.packobf.annotations.Nullable;
+import me.misieur.packobf.log.LogCallback;
+import me.misieur.packobf.log.LogLevel;
+import me.misieur.packobf.options.MinecraftVersion;
+import me.misieur.packobf.options.Options;
 import dev.misieur.packobf.progress.*;
+import me.misieur.packobf.progress.*;
 
 import java.io.IOException;
 import java.nio.file.Path;

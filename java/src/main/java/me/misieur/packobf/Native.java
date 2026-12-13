@@ -1,10 +1,9 @@
-package dev.misieur.packobf;
+package me.misieur.packobf;
 
-import dev.misieur.packobf.annotations.Nullable;
+import me.misieur.packobf.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.file.*;
-import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Locale;
 
 public class Native {

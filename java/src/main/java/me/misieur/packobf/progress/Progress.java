@@ -1,4 +1,4 @@
-package dev.misieur.packobf.progress;
+package me.misieur.packobf.progress;
 
 public abstract class Progress {
     private State state;

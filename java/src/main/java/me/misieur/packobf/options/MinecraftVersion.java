@@ -1,4 +1,4 @@
-package dev.misieur.packobf.options;
+package me.misieur.packobf.options;
 
 public enum MinecraftVersion {
     V1_21_1(34),

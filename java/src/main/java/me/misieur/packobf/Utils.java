@@ -1,4 +1,4 @@
-package dev.misieur.packobf;
+package me.misieur.packobf;
 
 import java.io.FileNotFoundException;
 import java.io.IOException;

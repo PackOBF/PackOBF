@@ -1,4 +1,4 @@
-package dev.misieur.packobf.log;
+package me.misieur.packobf.log;
 
 public interface LogCallback {
     void onLog(LogLevel level, String message);

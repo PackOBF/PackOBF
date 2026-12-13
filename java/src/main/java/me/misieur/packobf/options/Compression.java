@@ -1,4 +1,4 @@
-package dev.misieur.packobf.options;
+package me.misieur.packobf.options;
 
 public enum Compression {
     FAST(0),

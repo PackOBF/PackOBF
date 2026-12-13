@@ -1,6 +1,6 @@
-package dev.misieur.packobf.options;
+package me.misieur.packobf.options;
 
-import dev.misieur.packobf.annotations.NotNull;
+import me.misieur.packobf.annotations.NotNull;
 
 import java.util.Objects;
 import java.util.Optional;

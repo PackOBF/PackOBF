@@ -1,4 +1,4 @@
-package dev.misieur.packobf.log;
+package me.misieur.packobf.log;
 
 public enum LogLevel {
     INFO(0),

@@ -1,4 +1,4 @@
-package dev.misieur.packobf.annotations;
+package me.misieur.packobf.annotations;
 
 import java.lang.annotation.*;
 
