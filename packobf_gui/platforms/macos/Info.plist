@@ -7,7 +7,7 @@
     <key>CFBundleExecutable</key>
     <string>PackOBF</string>
     <key>CFBundleIdentifier</key>
-    <string>dev.lost.packobf</string>
+    <string>me.misieur.packobf</string>
     <key>CFBundleName</key>
     <string>PackOBF</string>
     <key>CFBundlePackageType</key>
