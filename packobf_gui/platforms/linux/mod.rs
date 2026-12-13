@@ -16,7 +16,7 @@ use self::options::Controls;
 
 pub fn run() -> glib::ExitCode {
     let application = adw::Application::builder()
-        .application_id("dev.lost.packobf")
+        .application_id("me.misieur.packobf")
         .build();
     application.connect_startup(|_| {
         if let Some(display) = gdk::Display::default() {

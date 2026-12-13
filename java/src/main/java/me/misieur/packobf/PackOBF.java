@@ -6,7 +6,6 @@ import me.misieur.packobf.log.LogCallback;
 import me.misieur.packobf.log.LogLevel;
 import me.misieur.packobf.options.MinecraftVersion;
 import me.misieur.packobf.options.Options;
-import dev.misieur.packobf.progress.*;
 import me.misieur.packobf.progress.*;
 
 import java.io.IOException;
@@ -49,7 +48,7 @@ public class PackOBF {
         if (logCallback == null) throw new IllegalArgumentException("Log callback is null");
         if (progressCallback == null) throw new IllegalArgumentException("Progress callback is null");
 
-        // Call native library through dev.misieur.packobf.Native#optimizeZip
+        // Call native library through me.misieur.packobf.Native#optimizeZip
         Native.load();
         return Native.optimizeZip(
                 input,
