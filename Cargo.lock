@@ -1196,7 +1196,7 @@ dependencies = [
 [[package]]
 name = "mcglsl"
 version = "0.1.0"
-source = "git+https://github.com/PackOBF/MC-GLSL#881e72a999170af76ce45368e32d7ed1bf4f2991"
+source = "git+https://github.com/PackOBF/MC-GLSL#0ff42a5f3829a32e82b25d710acb9e9375400d9c"
 dependencies = [
  "serde_json",
  "stacker",
