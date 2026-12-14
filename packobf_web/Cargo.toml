@@ -18,7 +18,7 @@ serde-wasm-bindgen = "0.6.5"
 console_error_panic_hook = "0.1"
 wasm-bindgen-rayon = "1.3"
 rayon = "1"
-parking_lot_core = { version = "0.9.12", features = ["nightly"] }
+parking_lot_core = { version = "0.10.0", features = ["nightly"] }
 
 [package.metadata.wasm-pack.profile.release]
 wasm-opt = false
