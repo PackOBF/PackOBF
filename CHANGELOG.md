@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.0.0-beta.3](https://github.com/PackOBF/PackOBF/compare/v1.0.0-beta.2...v1.0.0-beta.3) (2026-12-18)
+
+
+### ⚠ BREAKING CHANGES
+
+* **java:** old code need to rename `dev.misieur` to `me.misieur`
+
+### refractor
+
+* **java:** rename `dev.misieur` to `me.misieur` ([5d6801d](https://github.com/PackOBF/PackOBF/commit/5d6801d5e29abc5f3f184bd2105eb1355c0dad8a))
+
+
+### Bug Fixes
+
+* **java:** Native class trying to load `rust.so` instead of `librust.so` on Linux ([321513c](https://github.com/PackOBF/PackOBF/commit/321513cee3ca7ecdad4b996e9db0fbe732a2136f))
+* not owned domains used in code ([ff2d048](https://github.com/PackOBF/PackOBF/commit/ff2d04816ceb20966dc71579da7532ea4cb877e3))
+* not owned domains used in code ([a1f6438](https://github.com/PackOBF/PackOBF/commit/a1f643833e46074c30358eb9c3a673e5ab0976d5))
+
 ## [1.0.0-beta.2](https://github.com/PackOBF/PackOBF/compare/v1.0.0-beta.1...v1.0.0-beta.2) (2026-12-12)
 
 
