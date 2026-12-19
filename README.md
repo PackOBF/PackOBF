@@ -207,7 +207,7 @@ For the desktop app, see [packobf_gui/README.md](packobf_gui/README.md).
 Most of the code in the `packobf` Rust crate was written by hand, however some optional parts of PackOBF were written
 using LLMs: the GUI, the MC-GLSL library used to minify/parse/validate/obfuscate Minecraft shaders, the vanilla-mcdoc-rs library used to parse JSON assets, and development
 tools that are never published (`mc-test-resource-pack`). If you don't want to use code that could be
-considered as "AI Slop", use the CLI version without the `shader_compression` option.
+considered as "AI Slop", use the CLI version with the `raw_json` option and without `shader_compression`.
 
 <div align="center">
 <br>
