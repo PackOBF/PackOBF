@@ -1,6 +1,6 @@
 use crate::minecraft::json::font::java_assets_font_Font;
 use crate::resource_pack::identifier::Identifier;
-use crate::utils::clean_json_numbers;
+use crate::utils::{clean_json_numbers, deserialize_json};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -16,7 +16,7 @@ pub struct Font {
 
 impl std::fmt::Display for Font {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let mut val = serde_json::to_value(self).map_err(|_| std::fmt::Error)?;
+        let mut val = serde_json::to_value(&self.json).map_err(|_| std::fmt::Error)?;
         clean_json_numbers(&mut val);
         write!(f, "{}", serde_json::to_string(&val).map_err(|_| std::fmt::Error)?)
     }
@@ -29,12 +29,13 @@ impl Font {
         identifier: Identifier,
         json: &str,
     ) -> Result<Self, serde_json::Error> {
-        let mut font: Self = serde_json::from_str(json)?;
+        let json = deserialize_json(json)?;
 
-        font.overlay = overlay.into();
-        font.identifier = identifier;
-
-        Ok(font)
+        Ok(Self {
+            overlay: overlay.into(),
+            identifier,
+            json,
+        })
     }
 
     pub fn path(&self) -> String {

@@ -1,7 +1,7 @@
 use crate::minecraft::builtin_files::AtlasType;
 use crate::minecraft::json::atlas::*;
 use crate::resource_pack::identifier::Identifier;
-use crate::utils::clean_json_numbers;
+use crate::utils::{clean_json_numbers, deserialize_json};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 
@@ -18,7 +18,7 @@ pub struct Atlas {
 
 impl std::fmt::Display for Atlas {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let mut val = serde_json::to_value(self).map_err(|_| std::fmt::Error)?;
+        let mut val = serde_json::to_value(&self.json).map_err(|_| std::fmt::Error)?;
         clean_json_numbers(&mut val);
         write!(f, "{}", serde_json::to_string(&val).map_err(|_| std::fmt::Error)?)
     }
@@ -30,12 +30,13 @@ impl Atlas {
         atlas_type: AtlasType,
         json: &str,
     ) -> Result<Self, serde_json::Error> {
-        let mut atlas: Self = serde_json::from_str(json)?;
+        let json = deserialize_json(json)?;
 
-        atlas.overlay = overlay.into();
-        atlas.atlas_type = atlas_type;
-
-        Ok(atlas)
+        Ok(Self {
+            overlay: overlay.into(),
+            atlas_type,
+            json,
+        })
     }
 
     pub fn path(&self) -> String {
@@ -53,43 +54,31 @@ impl Atlas {
     pub fn get_identifier(&self, texture_id: &Identifier) -> Option<Identifier> {
         let mut result: Option<Identifier> = None;
 
-        for source in self.json.sources.iter() {
+        for source in &self.json.sources {
             match source {
                 java_assets_atlas_SpriteSource::Single { resource, sprite } => {
                     let name = sprite.as_ref().unwrap_or(resource);
-                    if name.namespace == texture_id.namespace && name.path == texture_id.path {
+                    if name == texture_id && result.is_none() {
                         result = Some(resource.clone());
-                        break;
                     }
                 }
                 java_assets_atlas_SpriteSource::Directory { source, prefix }
                     if texture_id.path.starts_with(prefix) => {
+                    if result.is_none() {
                         let remaining_path = &texture_id.path[prefix.len()..];
-                        let resource_path = format!("{source}{remaining_path}");
-
+                        let source_prefix = directory_source_prefix(source);
                         result = Some(Identifier {
                             namespace: texture_id.namespace.clone(),
-                            path: resource_path,
+                            path: format!("{source_prefix}{remaining_path}"),
                         });
-                        break;
-                    }
-                _ => {}
-            }
-        }
-
-        if result.is_some() {
-            for source in self.json.sources.iter() {
-                if let java_assets_atlas_SpriteSource::Filter { pattern, .. } = source {
-                    let ns_match = pattern.namespace.as_ref().is_none_or(|ns_regex| Regex::new(ns_regex)
-                            .is_ok_and(|re| re.is_match(&texture_id.namespace)));
-
-                    let path_match = pattern.path.as_ref().is_none_or(|path_regex| Regex::new(path_regex)
-                            .is_ok_and(|re| re.is_match(&texture_id.path)));
-
-                    if ns_match && path_match {
-                        return None;
                     }
                 }
+                java_assets_atlas_SpriteSource::Filter { pattern } if result.is_some() => {
+                    if filter_matches(pattern, texture_id) {
+                        result = None;
+                    }
+                }
+                _ => {}
             }
         }
 
@@ -106,14 +95,17 @@ impl Atlas {
                     sprites.push(sprite.clone().unwrap_or_else(|| resource.clone()));
                 }
                 java_assets_atlas_SpriteSource::Directory { source, prefix } => {
-                    if let Some(path) = texture_id.path.strip_prefix(source) {
+                    let source_prefix = directory_source_prefix(source);
+                    if let Some(path) = texture_id.path.strip_prefix(source_prefix.as_ref()) {
                         sprites.push(Identifier::new(
                             texture_id.namespace.clone(),
                             format!("{prefix}{path}"),
                         ));
                     }
                 }
-                java_assets_atlas_SpriteSource::Unstitch { resource, regions, .. } if resource == texture_id => {
+                java_assets_atlas_SpriteSource::Unstitch { resource, regions, .. }
+                    if resource == texture_id =>
+                {
                     sprites.extend(regions.iter().map(|region| region.sprite.clone()));
                 }
                 java_assets_atlas_SpriteSource::PalettedPermutations {
@@ -122,64 +114,122 @@ impl Atlas {
                     separator,
                     ..
                 } if textures.contains(texture_id) => {
+                    let sep = separator.as_deref().unwrap_or("_");
                     sprites.extend(permutations.keys().map(|permutation| {
                         Identifier::new(
                             texture_id.namespace.clone(),
-                            format!("{}{}{permutation}", texture_id.path, separator.clone().unwrap_or("".into())),
+                            format!("{}{sep}{permutation}", texture_id.path),
                         )
                     }));
+                }
+                java_assets_atlas_SpriteSource::Filter { pattern } => {
+                    sprites.retain(|sprite| !filter_matches(pattern, sprite));
+                }
+                _ => {}
+        }
+    }
+        sprites
+    }
+
+    pub fn get_direct_sprites(&self, texture_id: &Identifier) -> Vec<Identifier> {
+        let mut sprites = Vec::new();
+        for source in &self.json.sources {
+            match source {
+                java_assets_atlas_SpriteSource::Single { resource, sprite }
+                    if resource == texture_id =>
+                {
+                    sprites.push(sprite.clone().unwrap_or_else(|| resource.clone()));
+                }
+                java_assets_atlas_SpriteSource::Directory { source, prefix } => {
+                    let source_prefix = directory_source_prefix(source);
+                    if let Some(path) = texture_id.path.strip_prefix(source_prefix.as_ref()) {
+                        sprites.push(Identifier::new(
+                            texture_id.namespace.clone(),
+                            format!("{prefix}{path}"),
+                        ));
+                    }
+                }
+                java_assets_atlas_SpriteSource::Filter { pattern } => {
+                    sprites.retain(|sprite| !filter_matches(pattern, sprite));
                 }
                 _ => {}
             }
         }
-
-        sprites.retain(|sprite| {
-            !self.json.sources.iter().any(|source| match source {
-                java_assets_atlas_SpriteSource::Filter { pattern } => {
-                    let ns_match = pattern.namespace.as_ref().is_none_or(|regex| {
-                        Regex::new(regex).is_ok_and(|re| re.is_match(&sprite.namespace))
-                    });
-                    let path_match = pattern.path.as_ref().is_none_or(|regex| {
-                        Regex::new(regex).is_ok_and(|re| re.is_match(&sprite.path))
-                    });
-                    ns_match && path_match
-                }
-                _ => false,
-            })
-        });
         sprites
     }
 
-    pub fn has_declared_sprite(&self, sprite_id: &Identifier) -> bool {
-        self.json.sources.iter().any(|source| match source {
+pub fn has_declared_sprite(&self, sprite_id: &Identifier) -> bool {
+    let mut declared = false;
+    for source in &self.json.sources {
+        match source {
             java_assets_atlas_SpriteSource::Single { resource, sprite } => {
-                sprite.as_ref().unwrap_or(resource) == sprite_id
+                if sprite.as_ref().unwrap_or(resource) == sprite_id {
+                    declared = true;
+                }
             }
             java_assets_atlas_SpriteSource::Unstitch { regions, .. } => {
-                regions.iter().any(|region| &region.sprite == sprite_id)
+                if regions.iter().any(|region| &region.sprite == sprite_id) {
+                    declared = true;
+                }
             }
-            java_assets_atlas_SpriteSource::PalettedPermutations { textures, permutations, separator, .. } => {
-                textures.iter().any(|texture| {
+            java_assets_atlas_SpriteSource::PalettedPermutations {
+                textures,
+                permutations,
+                separator,
+                ..
+            } => {
+                let sep = separator.as_deref().unwrap_or("_");
+                if textures.iter().any(|texture| {
                     permutations.keys().any(|permutation| {
                         Identifier::new(
                             texture.namespace.clone(),
-                            format!("{}{}{permutation}", texture.path, separator.clone().unwrap_or("".into())),
+                            format!("{}{sep}{permutation}", texture.path),
                         ) == *sprite_id
                     })
-                })
+                }) {
+                    declared = true;
+                }
             }
-            java_assets_atlas_SpriteSource::Directory { .. } | java_assets_atlas_SpriteSource::Filter { .. } => false,
-        }) && !self.json.sources.iter().any(|source| match source {
             java_assets_atlas_SpriteSource::Filter { pattern } => {
-                let ns_match = pattern.namespace.as_ref().is_none_or(|regex| {
-                    Regex::new(regex).is_ok_and(|re| re.is_match(&sprite_id.namespace))
-                });
-                let path_match = pattern.path.as_ref().is_none_or(|regex| {
-                    Regex::new(regex).is_ok_and(|re| re.is_match(&sprite_id.path))
-                });
-                ns_match && path_match
+                if declared && filter_matches(pattern, sprite_id) {
+                    declared = false;
+                }
             }
-            _ => false,
-        })
+            java_assets_atlas_SpriteSource::Directory { .. } => {}
+        }
     }
+    declared
+}
+}
+
+/// Returns `source` normalized as a directory prefix with a trailing `'/'`.
+///
+/// Avoids allocating when `source` is empty or already ends with `'/'`,
+/// returning [`Cow::Borrowed`] in those cases and [`Cow::Owned`] otherwise.
+///
+/// # Examples
+///
+/// ```
+/// use packobf::resource_pack::files::atlas::directory_source_prefix;
+///
+/// assert_eq!(directory_source_prefix(""), "");
+/// assert_eq!(directory_source_prefix("dir/"), "dir/");
+/// assert_eq!(directory_source_prefix("dir"), "dir/");
+/// ```
+pub fn directory_source_prefix(source: &str) -> std::borrow::Cow<'_, str> {
+    if source.is_empty() || source.ends_with('/') {
+        std::borrow::Cow::Borrowed(source)
+    } else {
+        std::borrow::Cow::Owned(format!("{source}/"))
+    }
+}
+
+fn filter_matches(pattern: &java_assets_atlas_FilterPattern, id: &Identifier) -> bool {
+    let ns_match = pattern.namespace.as_ref().is_none_or(|regex| {
+        Regex::new(regex).is_ok_and(|re| re.is_match(&id.namespace))
+    });
+    let path_match = pattern.path.as_ref().is_none_or(|regex| {
+        Regex::new(regex).is_ok_and(|re| re.is_match(&id.path))
+    });
+    ns_match && path_match
 }

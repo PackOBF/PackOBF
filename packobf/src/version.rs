@@ -65,9 +65,13 @@ macro_rules! version_check {
     ($name:ident, $version1:ident, $version2:ident, <>) => {
         pub fn $name<T>(_: T) -> bool {
             let version = get_version();
-            version != 0
-            && version < MinecraftVersion::$version1 as u8
-            && version > MinecraftVersion::$version2 as u8
+            if (MinecraftVersion::$version1 as u8) < (MinecraftVersion::$version2 as u8) {
+                version != 0 &&
+                (version < MinecraftVersion::$version1 as u8 || version > MinecraftVersion::$version2 as u8)
+            } else {
+                version != 0 &&
+                (version > MinecraftVersion::$version1 as u8 || version < MinecraftVersion::$version2 as u8)
+            }
         }
     };
 }

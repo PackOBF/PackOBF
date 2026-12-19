@@ -1,5 +1,5 @@
 use crate::minecraft::json::sounds::java_assets_sounds_Sounds;
-use crate::utils::clean_json_numbers;
+use crate::utils::{clean_json_numbers, deserialize_json};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -15,7 +15,7 @@ pub struct SoundDefinitions {
 
 impl std::fmt::Display for SoundDefinitions {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let mut val = serde_json::to_value(self).map_err(|_| std::fmt::Error)?;
+        let mut val = serde_json::to_value(&self.json).map_err(|_| std::fmt::Error)?;
         clean_json_numbers(&mut val);
         write!(
             f,
@@ -31,12 +31,13 @@ impl SoundDefinitions {
         namespace: impl Into<String>,
         json: &str,
     ) -> Result<Self, serde_json::Error> {
-        let mut blockstate: Self = serde_json::from_str(json)?;
+        let json = deserialize_json(json)?;
 
-        blockstate.overlay = overlay.into();
-        blockstate.namespace = namespace.into();
-
-        Ok(blockstate)
+        Ok(Self {
+            overlay: overlay.into(),
+            namespace: namespace.into(),
+            json,
+        })
     }
 
     pub fn path(&self) -> String {

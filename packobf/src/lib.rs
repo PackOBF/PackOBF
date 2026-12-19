@@ -192,8 +192,7 @@ fn build_pack(
         let json_names = shader_json_names(&assets);
         rayon::join(
             || {
-                for (path, bytes) in shader::optimize_shaders(shaders, json_names, pack.pack_mcmeta.as_ref(), options, logger) {
-                    let name = resolve_asset_path(path);
+                for (name, bytes) in shader::optimize_shaders(shaders, json_names, pack.pack_mcmeta.as_ref(), options, logger) {
                     send_progress!(name);
                     if let Err(e) = writer.add_file(&name, &bytes, options, cache) {
                         let _ = logger.send(LogMessage {
@@ -337,11 +336,18 @@ fn create_mappings(
 }
 
 fn resolve_asset_path(path: String) -> String {
-    if !path.starts_with("assets/")
-        && let Some((overlay, rest)) = path.split_once('/')
-        && let Some(value) = mapping::get_mappings().overlay_mappings.get(overlay)
-    {
-        return format!("{value}/{rest}");
+    if !path.starts_with("assets/") {
+        let mappings = mapping::get_mappings();
+        if !mappings.overlay_mappings.is_empty()
+            && let Some((value, rest)) = path.match_indices('/').rev().find_map(|(index, _)| {
+                mappings
+                    .overlay_mappings
+                    .get(&path[..index])
+                    .map(|value| (value, &path[index + 1..]))
+            })
+        {
+            return format!("{value}/{rest}");
+        }
     }
     path
 }
@@ -409,24 +415,33 @@ pub enum Progress {
     Done,
 }
 
-fn get_type(path: &str) -> Option<&str> {
-    let mut parts = path.split('/');
+fn split_overlay_assets(path: &str) -> Option<(&str, &str)> {
     if path.starts_with("assets/") {
-        parts.nth(2)
-    } else if parts.nth(1) == Some("assets") {
-        parts.nth(1)
+        Some(("", path))
     } else {
-        None
+        let idx = path.find("/assets/")?;
+        Some((&path[..idx], &path[idx + 1..]))
     }
 }
 
-fn parse_path(path: &str) -> (String, Identifier) {
-    let (overlay, rem) = if path.starts_with("assets/") {
-        ("", path)
-    } else {
-        let mut parts = path.splitn(2, '/');
-        (parts.next().unwrap_or(""), parts.next().unwrap_or(""))
+fn is_sounds_json(path: &str) -> bool {
+    let Some((_, assets_path)) = split_overlay_assets(path) else {
+        return false;
     };
+    let mut parts = assets_path.split('/');
+    let _assets = parts.next();
+    let namespace = parts.next();
+    let file = parts.next();
+    namespace.is_some_and(|ns| !ns.is_empty()) && file == Some("sounds.json") && parts.next().is_none()
+}
+
+fn get_type(path: &str) -> Option<&str> {
+    let (_, assets_path) = split_overlay_assets(path)?;
+    assets_path.split('/').nth(2)
+}
+
+fn parse_path(path: &str) -> (String, Identifier) {
+    let (overlay, rem) = split_overlay_assets(path).unwrap_or(("", path));
 
     let mut parts = rem.splitn(4, '/');
     parts.next(); // skip assets

@@ -1,6 +1,6 @@
 use crate::minecraft::json::item_definition::java_assets_item_definition_ItemDefinition;
 use crate::resource_pack::identifier::Identifier;
-use crate::utils::clean_json_numbers;
+use crate::utils::{clean_json_numbers, deserialize_json};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -16,7 +16,7 @@ pub struct Item {
 
 impl std::fmt::Display for Item {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let mut val = serde_json::to_value(self).map_err(|_| std::fmt::Error)?;
+        let mut val = serde_json::to_value(&self.json).map_err(|_| std::fmt::Error)?;
         clean_json_numbers(&mut val);
         write!(
             f,
@@ -32,12 +32,13 @@ impl Item {
         identifier: Identifier,
         json: &str,
     ) -> Result<Self, serde_json::Error> {
-        let mut item: Self = serde_json::from_str(json)?;
+        let json = deserialize_json(json)?;
 
-        item.overlay = overlay.into();
-        item.identifier = identifier;
-
-        Ok(item)
+        Ok(Self {
+            overlay: overlay.into(),
+            identifier,
+            json,
+        })
     }
 
     pub fn path(&self) -> String {

@@ -90,12 +90,20 @@ pub fn rename_files(
 
 fn rename_overlays(pack: &mut ResourcePack, mapping: &mut HashMap<String, String>) {
     profile_scope!(std::any::type_name_of_val(&rename_overlays));
-    if let Some(mcmeta) = pack.pack_mcmeta.as_mut() &&
-        let Some(overlay) = mcmeta.overlays.as_mut() &&
-        let Some(entries) = overlay.entries.as_mut() {
-        for (count, entry) in entries.iter_mut().enumerate() {
-            let new_name = generate_short_name(count, false);
-            mapping.insert(entry.directory.clone(), new_name.clone());
+    if let Some(mcmeta) = pack.pack_mcmeta.as_mut()
+        && let Some(overlay) = mcmeta.overlays.as_mut()
+        && let Some(entries) = overlay.entries.as_mut()
+    {
+        let mut count = 0;
+        for entry in entries.iter_mut() {
+            let new_name = mapping
+                .entry(entry.directory.clone())
+                .or_insert_with(|| {
+                    let name = generate_short_name(count, false);
+                    count += 1;
+                    name
+                })
+                .clone();
             entry.directory = new_name;
         }
     }
@@ -157,7 +165,7 @@ fn generate_texture_mappings(
                     AtlasType::Items => in_items = true,
                     _ => continue,
                 }
-                aliases.extend(sprites);
+                aliases.extend(asset.get_direct_sprites(texture));
             }
         }
         match builtin_files::get_atlas(texture.path.as_str()) {
@@ -262,6 +270,12 @@ fn rebuild_atlases(pack: &mut ResourcePack, mappings: &TextureMappings) {
 
                     *sprite = Some(mapped_sprite.unwrap_or_else(|| original_sprite.clone()));
                     *resource = relocated.clone();
+                    true
+                }
+                java_assets_atlas_SpriteSource::Unstitch { resource, .. } => {
+                    if let Some(relocated) = mappings.assets_mapping.get(resource) {
+                        *resource = relocated.clone();
+                    }
                     true
                 }
                 _ => true,

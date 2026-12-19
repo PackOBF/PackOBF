@@ -1,4 +1,4 @@
-use crate::LogLevel::{Error, Info};
+use crate::LogLevel::Error;
 use crate::minecraft::builtin_files::AtlasType;
 use crate::process_runner::ProcessRunner;
 use crate::resource_pack::files::asset_texture::AssetTexture;
@@ -16,7 +16,7 @@ use crate::resource_pack::files::sounds::SoundDefinitions;
 use crate::resource_pack::files::unknown_file::UnknownFile;
 use crate::resource_pack::files::unknowntexture::UnknownTexture;
 use crate::resource_pack::pack::{Asset, ResourcePack};
-use crate::{LogMessage, Progress, get_type, parse_path};
+use crate::{LogMessage, Progress, get_type, is_sounds_json, parse_path};
 use crossbeam::queue::ArrayQueue;
 use rayon::iter::{IntoParallelRefIterator, ParallelIterator};
 use std::str::FromStr;
@@ -170,7 +170,7 @@ fn parse_resource_pack_file(
                 }
             }
             _ => {
-                if name.ends_with("/sounds.json") {
+                if is_sounds_json(name) {
                     let (overlay, identifier) = parse_path(name);
                     let Some(json_str) = parse_utf8_or_unknown_file(logger, assets, name, content) else { return };
                     match SoundDefinitions::from_json(overlay, identifier.namespace, json_str) {

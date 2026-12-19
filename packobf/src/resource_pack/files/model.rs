@@ -1,6 +1,6 @@
 use crate::minecraft::json::model::java_assets_model_Model;
 use crate::resource_pack::identifier::Identifier;
-use crate::utils::clean_json_numbers;
+use crate::utils::{clean_json_numbers, deserialize_json};
 use serde::{Deserialize, Serialize};
 use crate::resource_pack::mapping::get_mappings;
 
@@ -22,12 +22,13 @@ impl Model {
         identifier: Identifier,
         json: &str,
     ) -> Result<Self, serde_json::Error> {
-        let mut model: Self = serde_json::from_str(json)?;
+        let json = deserialize_json(json)?;
 
-        model.overlay = overlay.into();
-        model.identifier = identifier;
-
-        Ok(model)
+        Ok(Self {
+            overlay: overlay.into(),
+            identifier,
+            json,
+        })
     }
 
     pub fn path(&self) -> String {
@@ -45,7 +46,7 @@ impl Model {
 
 impl std::fmt::Display for Model {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let mut val = serde_json::to_value(self).map_err(|_| std::fmt::Error)?;
+        let mut val = serde_json::to_value(&self.json).map_err(|_| std::fmt::Error)?;
         clean_json_numbers(&mut val);
         write!(
             f,

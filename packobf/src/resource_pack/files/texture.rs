@@ -82,7 +82,10 @@ impl Texture {
         };
 
         match optimize_from_memory(&self.bytes, &oxipng_options) {
-            Ok(value) => {
+            Ok(mut value) => {
+                if !options.corrupt_png_files {
+                    fix_png_chunk_crcs(&mut value);
+                }
                 if let Some(cache_data) = cache_data {
                     cache_data.0.add_item_hash(
                         cache_data.1,
@@ -104,6 +107,30 @@ impl Texture {
                 self.bytes
             }
         }
+    }
+}
+
+fn fix_png_chunk_crcs(png: &mut [u8]) {
+    if png.len() < 8 || &png[..8] != b"\x89PNG\r\n\x1a\n" {
+        return;
+    }
+    let mut offset = 8;
+    while offset + 8 <= png.len() {
+        let len = u32::from_be_bytes([
+            png[offset],
+            png[offset + 1],
+            png[offset + 2],
+            png[offset + 3],
+        ]) as usize;
+        let type_start = offset + 4;
+        let crc_start = match type_start.checked_add(4).and_then(|v| v.checked_add(len)) {
+            Some(pos) if pos + 4 <= png.len() => pos,
+            _ => break,
+        };
+        let mut crc = libdeflater::Crc::new();
+        crc.update(&png[type_start..crc_start]);
+        png[crc_start..crc_start + 4].copy_from_slice(&crc.sum().to_be_bytes());
+        offset = crc_start + 4;
     }
 }
 

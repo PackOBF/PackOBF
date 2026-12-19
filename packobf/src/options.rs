@@ -140,33 +140,34 @@ impl ShaderCompression {
     }
 }
 
-#[derive(ValueEnum, Clone, Debug, PartialEq, Deserialize)]
+#[repr(u8)]
+#[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Deserialize)]
 pub enum SoundQuality {
-    Dynamic,
+    Dynamic = 0,
     #[value(name = "-1")]
-    MinusOne,
+    MinusOne = 1,
     #[value(name = "0")]
-    Zero,
+    Zero = 2,
     #[value(name = "1")]
-    One,
+    One = 3,
     #[value(name = "2")]
-    Two,
+    Two = 4,
     #[value(name = "3")]
-    Three,
+    Three = 5,
     #[value(name = "4")]
-    Four,
+    Four = 6,
     #[value(name = "5")]
-    Five,
+    Five = 7,
     #[value(name = "6")]
-    Six,
+    Six = 8,
     #[value(name = "7")]
-    Seven,
+    Seven = 9,
     #[value(name = "8")]
-    Eight,
+    Eight = 10,
     #[value(name = "9")]
-    Nine,
+    Nine = 11,
     #[value(name = "10")]
-    Ten,
+    Ten = 12,
 }
 
 impl SoundQuality {

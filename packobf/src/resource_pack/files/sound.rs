@@ -1,9 +1,11 @@
-use crate::LogLevel::Warning;
+use crate::LogLevel::{Info, Warning};
 use crate::cache::{Cache, ItemType};
 use crate::options::{Options, SoundQuality};
 use crate::resource_pack::identifier::Identifier;
 use crate::resource_pack::mapping::get_mappings;
 use crate::{LogMessage, profile_scope};
+#[cfg(feature = "vorbis_rs")]
+use sha2::{Digest, Sha256};
 use std::io::{Cursor, Error};
 use std::num::NonZeroU8;
 #[cfg(feature = "vorbis_rs")]
@@ -37,23 +39,46 @@ impl Sound {
     ) -> Vec<u8> {
         profile_scope!(std::any::type_name_of_val(&Sound::optimize));
         #[cfg(feature = "vorbis_rs")]
-        match convert_ogg(&self.bytes, 1, &option.sound_quality) {
-            Ok(bytes) => {
-                if let Some(cache) = cache {
-                    cache.add_item(&self.bytes, &*bytes, 0, ItemType::Sound);
-                }
-                bytes
-            }
-            Err(e) => {
+        {
+            let quality_key = option.sound_quality as u8;
+            let cache_data: Option<(&Cache, [u8; 32])> = cache.as_ref().map(|c| {
+                let mut sha256 = Sha256::new();
+                sha256.update(&self.bytes);
+                let hash = sha256.finalize().into();
+                (c, hash)
+            });
+            if let Some((c, hash)) = cache_data
+                && let Some(bytes) = c
+                    .with_item(&hash, ItemType::Sound, |it| {
+                        (it.compression == quality_key).then(|| it.data.clone())
+                    })
+                    .flatten()
+            {
                 let _ = logger.send(LogMessage {
-                    level: Warning,
-                    message: format!(
-                        "Could not optimize sound '{}'. Skipping optimization. Error: {}",
-                        self.path(),
-                        e
-                    ),
+                    level: Info,
+                    message: format!("Sound '{}' was loaded from cache.", self.path()),
                 });
-                self.bytes.clone()
+                return bytes;
+            }
+
+            match convert_ogg(&self.bytes, 1, &option.sound_quality) {
+                Ok(bytes) => {
+                    if let Some((c, hash)) = cache_data {
+                        c.add_item_hash(hash, &*bytes, quality_key, ItemType::Sound);
+                    }
+                    bytes
+                }
+                Err(e) => {
+                    let _ = logger.send(LogMessage {
+                        level: Warning,
+                        message: format!(
+                            "Could not optimize sound '{}'. Skipping optimization. Error: {}",
+                            self.path(),
+                            e
+                        ),
+                    });
+                    self.bytes.clone()
+                }
             }
         }
         #[cfg(not(feature = "vorbis_rs"))]

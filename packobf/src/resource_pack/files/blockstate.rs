@@ -1,6 +1,6 @@
 use crate::minecraft::json::block_state_definition::java_assets_block_state_definition_BlockStateDefinition;
 use crate::resource_pack::identifier::Identifier;
-use crate::utils::clean_json_numbers;
+use crate::utils::{clean_json_numbers, deserialize_json};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -16,7 +16,7 @@ pub struct Blockstate {
 
 impl std::fmt::Display for Blockstate {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let mut val = serde_json::to_value(self).map_err(|_| std::fmt::Error)?;
+        let mut val = serde_json::to_value(&self.json).map_err(|_| std::fmt::Error)?;
         clean_json_numbers(&mut val);
         write!(f, "{}", serde_json::to_string(&val).map_err(|_| std::fmt::Error)?)
     }
@@ -28,12 +28,13 @@ impl Blockstate {
         identifier: Identifier,
         json: &str,
     ) -> Result<Self, serde_json::Error> {
-        let mut blockstate: Self = serde_json::from_str(json)?;
+        let json = deserialize_json(json)?;
 
-        blockstate.overlay = overlay.into();
-        blockstate.identifier = identifier;
-
-        Ok(blockstate)
+        Ok(Self {
+            overlay: overlay.into(),
+            identifier,
+            json,
+        })
     }
 
     pub fn path(&self) -> String {
