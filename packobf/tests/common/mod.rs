@@ -18,7 +18,7 @@ static GLOBAL_STATE_LOCK: Mutex<()> = Mutex::new(());
 static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 /// Serializes tests that read or mutate PackOBF's global statics
-/// (`TARGET_VERSION`, `GLOBAL_MAPPING`, `GLOBAL_ID_USAGE_COUNTER`)
+/// (`TARGET_VERSION`, `STRIP_UNKNOWN_FIELDS`, `GLOBAL_MAPPING`, `GLOBAL_ID_USAGE_COUNTER`)
 /// and resets them on both acquisition and drop.
 pub struct GlobalStateGuard {
     _lock: MutexGuard<'static, ()>,
@@ -42,6 +42,7 @@ impl Drop for GlobalStateGuard {
 
 pub fn reset_global_state() {
     version::set_target_version(0);
+    packobf::resource_pack::files::set_strip_unknown_fields(true);
     mapping::set_mappings(Mapping::default());
     mapping::set_id_usage_counter(IdUsageCounter::default());
 }

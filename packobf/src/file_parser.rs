@@ -4,6 +4,7 @@ use crate::process_runner::ProcessRunner;
 use crate::resource_pack::files::asset_texture::AssetTexture;
 use crate::resource_pack::files::atlas::Atlas;
 use crate::resource_pack::files::blockstate::Blockstate;
+use crate::resource_pack::files::equipment::Equipment;
 use crate::resource_pack::files::font::Font;
 use crate::resource_pack::files::item::Item;
 use crate::resource_pack::files::json::Json;
@@ -30,13 +31,23 @@ pub fn parse_resource_pack_files(
     progress: Sender<Progress>,
     process_runner: &ProcessRunner,
     parse_shaders: bool,
+    raw_json: bool,
 ) -> ResourcePack {
     let assets: ArrayQueue<Asset> = ArrayQueue::new(entries.len().max(1));
     let pack_mcmeta: Mutex<Option<PackMcmeta>> = Mutex::new(None);
 
     process_runner.install(|| {
         entries.par_iter().for_each(|(name, content)| {
-            parse_resource_pack_file(logger, &progress, name, content, &assets, &pack_mcmeta, parse_shaders);
+            parse_resource_pack_file(
+                logger,
+                &progress,
+                name,
+                content,
+                &assets,
+                &pack_mcmeta,
+                parse_shaders,
+                raw_json,
+            );
         });
     });
 
@@ -46,6 +57,7 @@ pub fn parse_resource_pack_files(
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn parse_resource_pack_file(
     logger: &UnboundedSender<LogMessage>,
     progress: &Sender<Progress>,
@@ -54,6 +66,7 @@ fn parse_resource_pack_file(
     assets: &ArrayQueue<Asset>,
     pack_mcmeta: &Mutex<Option<PackMcmeta>>,
     parse_shaders: bool,
+    raw_json: bool,
 ) {
     let _ = progress.send(Progress::Parsing {
         current: name.to_string(),
@@ -83,16 +96,35 @@ fn parse_resource_pack_file(
             }
         }
     } else if name.ends_with(".json") {
+        if raw_json {
+            json_file(logger, assets, name, content);
+            return;
+        }
         match get_type(name) {
             Some("models") => {
                 let (overlay, identifier) = parse_path(name);
                 let Some(json_str) = parse_utf8_or_unknown_file(logger, assets, name, content) else { return };
-                match Model::from_json(overlay, identifier, json_str) {
-                    Ok(value) => {
-                        assets.push(Asset::Model(value)).unwrap();
+                if let Some(eq_path) = identifier.path.strip_prefix("equipment/") {
+                    let eq_id = crate::resource_pack::identifier::Identifier::new(
+                        identifier.namespace,
+                        eq_path.to_owned(),
+                    );
+                    match Equipment::from_legacy_models_json(overlay, eq_id, json_str) {
+                        Ok(value) => {
+                            assets.push(Asset::Equipment(value)).unwrap();
+                        }
+                        Err(e) => {
+                            handle_parse_error(logger, assets, name, content, e);
+                        }
                     }
-                    Err(e) => {
-                        handle_parse_error(logger, assets, name, content, e);
+                } else {
+                    match Model::from_json(overlay, identifier, json_str) {
+                        Ok(value) => {
+                            assets.push(Asset::Model(value)).unwrap();
+                        }
+                        Err(e) => {
+                            handle_parse_error(logger, assets, name, content, e);
+                        }
                     }
                 }
             }
@@ -163,6 +195,19 @@ fn parse_resource_pack_file(
                 match Lang::from_json(overlay, identifier, json_str) {
                     Ok(value) => {
                         assets.push(Asset::Lang(value)).unwrap();
+                    }
+                    Err(e) => {
+                        handle_parse_error(logger, assets, name, content, e);
+                    }
+                }
+            }
+            Some("equipment") => {
+                let (overlay, identifier) = parse_path(name);
+                let Some(json_str) = parse_utf8_or_unknown_file(logger, assets, name, content) else { return };
+
+                match Equipment::from_json(overlay, identifier, json_str) {
+                    Ok(value) => {
+                        assets.push(Asset::Equipment(value)).unwrap();
                     }
                     Err(e) => {
                         handle_parse_error(logger, assets, name, content, e);

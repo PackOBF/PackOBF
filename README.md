@@ -124,6 +124,8 @@ Options:
   -C, --corrupt-png-files
   -n, --num-threads <NUM_THREADS>
   -t, --target-version <TARGET_VERSION>          [possible values: v1-21-1, v1-21-2, v1-21-4, v1-21-5, v1-21-6, v1-21-7, v1-21-9, v1-21-11, v26-1, v26-2, v26-3]
+  -R, --raw-json
+  -k, --keep-unknown-fields
   -h, --help                                     Print help (see more with '--help')
   -V, --version                                  Print version
 ```
@@ -203,8 +205,8 @@ For the desktop app, see [packobf_gui/README.md](packobf_gui/README.md).
 ### AI usage
 
 Most of the code in the `packobf` Rust crate was written by hand, however some optional parts of PackOBF were written
-using LLMs: the GUI, the MC-GLSL library used to minify/parse/validate/obfuscate Minecraft shaders, and development
-tools that are never published (`mcdoc2rust`, `mc-test-resource-pack`). If you don't want to use code that could be
+using LLMs: the GUI, the MC-GLSL library used to minify/parse/validate/obfuscate Minecraft shaders, the vanilla-mcdoc-rs library used to parse JSON assets, and development
+tools that are never published (`mc-test-resource-pack`). If you don't want to use code that could be
 considered as "AI Slop", use the CLI version without the `shader_compression` option.
 
 <div align="center">

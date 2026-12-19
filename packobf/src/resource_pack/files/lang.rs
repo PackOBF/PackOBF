@@ -1,6 +1,4 @@
-use crate::minecraft::json::lang::java_assets_lang_Lang;
 use crate::resource_pack::identifier::Identifier;
-use crate::utils::{clean_json_numbers, deserialize_json};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -11,18 +9,13 @@ pub struct Lang {
     pub identifier: Identifier,
 
     #[serde(flatten)]
-    pub json: java_assets_lang_Lang,
+    pub json: vanilla_mcdoc_rs::Lang,
 }
 
 impl std::fmt::Display for Lang {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let mut val = serde_json::to_value(&self.json).map_err(|_| std::fmt::Error)?;
-        clean_json_numbers(&mut val);
-        write!(
-            f,
-            "{}",
-            serde_json::to_string(&val).map_err(|_| std::fmt::Error)?
-        )
+        let out = self.json.to_compact_json().map_err(|_| std::fmt::Error)?;
+        f.write_str(&out)
     }
 }
 
@@ -31,8 +24,8 @@ impl Lang {
         overlay: impl Into<String>,
         identifier: Identifier,
         json: &str,
-    ) -> Result<Self, serde_json::Error> {
-        let json = deserialize_json(json)?;
+    ) -> Result<Self, vanilla_mcdoc_rs::Error> {
+        let json = vanilla_mcdoc_rs::Lang::from_json(json)?;
 
         Ok(Self {
             overlay: overlay.into(),
@@ -43,7 +36,7 @@ impl Lang {
 
     pub fn path(&self) -> String {
         let prefix = match self.overlay.as_str() {
-            "" => "".to_string(),
+            "" => String::new(),
             x => format!("{x}/"),
         };
         format!(

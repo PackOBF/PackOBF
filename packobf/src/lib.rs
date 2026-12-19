@@ -9,7 +9,6 @@ pub mod profiler;
 pub mod renamer;
 pub mod resource_pack;
 pub mod usage_checker;
-pub mod utils;
 pub mod version;
 mod process_runner;
 
@@ -55,6 +54,7 @@ pub fn process_zip(
 
     let mut entries = read_zip_entries(input_bytes, &progress)?;
     version::set_target_version(options.target_version.map_or(0, |version| version as u8));
+    resource_pack::files::set_strip_unknown_fields(!options.keep_unknown_fields);
     if let Some(target_version) = options.target_version {
         overlay_remover::resolve_overlays(&mut entries, target_version);
     }
@@ -64,24 +64,49 @@ pub fn process_zip(
 
     let process_runner = ProcessRunner::new(options.num_threads)?;
 
-    let parse_shaders = options.shader_compression != options::ShaderCompression::None;
-    let mut pack = file_parser::parse_resource_pack_files(logger, entries, progress.clone(), &process_runner, parse_shaders);
+    let effective_rename_files = if options.raw_json && options.rename_files {
+        let _ = logger.send(LogMessage {
+            level: Warning,
+            message: "Raw JSON mode (--raw-json) skips typed JSON parsing; automatically disabling rename_files.".to_string(),
+        });
+        false
+    } else {
+        options.rename_files
+    };
 
-    if options.target_version.is_some() {
+    let parse_shaders = options.shader_compression != options::ShaderCompression::None;
+    let mut pack = file_parser::parse_resource_pack_files(
+        logger,
+        entries,
+        progress.clone(),
+        &process_runner,
+        parse_shaders,
+        options.raw_json,
+    );
+
+    if let Some(target_version) = options.target_version {
         if let Some(mcmeta) = &mut pack.pack_mcmeta {
             mcmeta.overlays = None;
         }
-        if version::is_older_than_1_21_4(&()) {
+        if !options.raw_json && target_version.to_mc_version() < vanilla_mcdoc_rs::McVersion::new(&[1, 21, 4]) {
             pack.assets.retain(|asset| !matches!(asset, Asset::Item(_)));
         }
     }
 
-    let (textures, sounds, models, atlases) = extract_usage_data(&pack);
+    let (textures, sounds, models, atlases) = if options.raw_json {
+        (Vec::new(), Vec::new(), Vec::new(), Vec::new())
+    } else {
+        extract_usage_data(&pack)
+    };
     let ((), output) = process_runner.install(|| {
         rayon::join(
-            || usage_checker::check_usage(logger, textures, models, sounds, atlases),
+            || {
+                if !options.raw_json {
+                    usage_checker::check_usage(logger, textures, models, sounds, atlases);
+                }
+            },
             || -> Result<Vec<u8>, Box<dyn Error + Send + Sync>> {
-                create_mappings(options, logger, &process_runner, &mut pack);
+                create_mappings(effective_rename_files, logger, &process_runner, &mut pack);
 
                 let mut output = Cursor::new(Vec::new());
                 let writer = OptimizedZipWriter::new(&mut output);
@@ -231,12 +256,19 @@ fn build_pack(
                         Asset::Model(x) => {
                             json_file!(x)
                         }
-                        Asset::Json(x) => {
+                        Asset::Json(mut x) => {
                             let name = resolve_generic_asset_path(x.path);
                             send_progress!(name);
+
+                            // Using vanilla_mcdoc's implementation of clean_json_numbers, it is more tested and does not require a dependency.
+                            vanilla_mcdoc_rs::numbers::clean_json_numbers(&mut x.content);
+
                             (name, Cow::Owned(x.content.to_string().into_bytes()))
                         }
                         Asset::Blockstate(x) => {
+                            json_file!(x)
+                        }
+                        Asset::Equipment(x) => {
                             json_file!(x)
                         }
                         Asset::Font(x) => {
@@ -323,13 +355,13 @@ fn load_cache(logger: &UnboundedSender<LogMessage>, cache_file: &Option<String>)
 }
 
 fn create_mappings(
-    options: &Options,
+    rename_files: bool,
     logger: &UnboundedSender<LogMessage>,
     process_runner: &ProcessRunner,
     pack: &mut ResourcePack,
 ) {
     let mut mapping = Mapping::default();
-    if options.rename_files {
+    if rename_files {
         renamer::rename_files(logger, pack, &mut mapping, process_runner);
     }
     mapping::set_mappings(mapping);

@@ -18,6 +18,8 @@ typedef struct {
     uint8_t rename_files;
     uint8_t block_unzipping;
     uint8_t corrupt_png_files;
+    uint8_t raw_json;
+    uint8_t keep_unknown_fields;
     uint32_t worker_threads;     /* 0 Automatic, or 1 through 256 */
 } PackObfGuiSettings;
 

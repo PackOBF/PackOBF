@@ -29,6 +29,14 @@ pub struct Options {
     // -t/--target-version
     #[arg(short('t'), long)]
     pub target_version: Option<MinecraftVersion>,
+    // -R/--raw-json
+    #[arg(short('R'), long)]
+    #[serde(default)]
+    pub raw_json: bool,
+    // -k/--keep-unknown-fields
+    #[arg(short('k'), long)]
+    #[serde(default)]
+    pub keep_unknown_fields: bool,
 }
 
 #[derive(ValueEnum, Clone, Debug)]
@@ -49,6 +57,8 @@ impl Options {
             corrupt_png_files: false,
             num_threads: None,
             target_version: None,
+            raw_json: false,
+            keep_unknown_fields: false,
         }
     }
 
@@ -62,6 +72,8 @@ impl Options {
             corrupt_png_files: false,
             num_threads: None,
             target_version: None,
+            raw_json: false,
+            keep_unknown_fields: false,
         }
     }
 
@@ -75,6 +87,8 @@ impl Options {
             corrupt_png_files: true,
             num_threads: None,
             target_version: None,
+            raw_json: false,
+            keep_unknown_fields: false,
         }
     }
 

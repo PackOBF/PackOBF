@@ -90,7 +90,7 @@ impl Sound {
             .get(&self.identifier.to_string())
             .map_or_else(|| self.identifier.clone(), |id| Identifier::parse(id));
         let prefix = match self.overlay.as_str() {
-            "" => "".to_string(),
+            "" => String::new(),
             x => format!("{x}/"),
         };
         format!(

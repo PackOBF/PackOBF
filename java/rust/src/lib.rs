@@ -70,6 +70,12 @@ pub extern "system" fn Java_me_misieur_packobf_Native_optimizeZip<'caller>(
                 corrupt_png_files: env
                     .get_field(&options, jni_str!("corruptPngFiles"), jni_sig!("Z"))?
                     .z()?,
+                raw_json: env
+                    .get_field(&options, jni_str!("rawJson"), jni_sig!("Z"))?
+                    .z()?,
+                keep_unknown_fields: env
+                    .get_field(&options, jni_str!("keepUnknownFields"), jni_sig!("Z"))?
+                    .z()?,
                 num_threads: Some(
                     env.get_field(&options, jni_str!("numThreads"), jni_sig!("I"))?
                         .i()? as usize,

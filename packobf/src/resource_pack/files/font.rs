@@ -1,7 +1,8 @@
-use crate::minecraft::json::font::java_assets_font_Font;
+use crate::resource_pack::files::{format_mcdoc_asset, parse_mcdoc_object};
 use crate::resource_pack::identifier::Identifier;
-use crate::utils::{clean_json_numbers, deserialize_json};
+use vanilla_mcdoc_rs::AssetKind;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Font {
@@ -11,25 +12,22 @@ pub struct Font {
     pub identifier: Identifier,
 
     #[serde(flatten)]
-    pub json: java_assets_font_Font,
+    pub json: Value,
 }
 
 impl std::fmt::Display for Font {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let mut val = serde_json::to_value(&self.json).map_err(|_| std::fmt::Error)?;
-        clean_json_numbers(&mut val);
-        write!(f, "{}", serde_json::to_string(&val).map_err(|_| std::fmt::Error)?)
+        format_mcdoc_asset(AssetKind::Font, &self.json, f)
     }
 }
 
 impl Font {
-
     pub fn from_json(
         overlay: impl Into<String>,
         identifier: Identifier,
         json: &str,
-    ) -> Result<Self, serde_json::Error> {
-        let json = deserialize_json(json)?;
+    ) -> Result<Self, vanilla_mcdoc_rs::Error> {
+        let json = parse_mcdoc_object(AssetKind::Font, json)?;
 
         Ok(Self {
             overlay: overlay.into(),
@@ -39,7 +37,7 @@ impl Font {
     }
 
     pub fn path(&self) -> String {
-        let prefix = if self.overlay.is_empty() { "".to_string() } else { format!("{}/", self.overlay) };
+        let prefix = if self.overlay.is_empty() { String::new() } else { format!("{}/", self.overlay) };
         format!("{}assets/{}/font/{}.json", prefix, self.identifier.namespace, self.identifier.path)
     }
 }

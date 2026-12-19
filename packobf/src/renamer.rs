@@ -1,6 +1,5 @@
 use crate::minecraft::builtin_files;
 use crate::minecraft::builtin_files::AtlasType;
-use crate::minecraft::json::atlas::{java_assets_atlas_Atlas, java_assets_atlas_SpriteSource};
 use crate::process_runner::ProcessRunner;
 use crate::resource_pack::files::atlas::Atlas;
 use crate::resource_pack::identifier::Identifier;
@@ -236,10 +235,7 @@ fn rebuild_atlases(pack: &mut ResourcePack, mappings: &TextureMappings) {
         (AtlasType::Blocks, BLOCKS_SOURCE, BLOCKS_SOURCE_PATH, BLOCKS_PREFIX),
         (AtlasType::Items, ITEMS_SOURCE, ITEMS_SOURCE_PATH, ITEMS_PREFIX),
     ] {
-        let directory = || java_assets_atlas_SpriteSource::Directory {
-            source: source.to_string(),
-            prefix: sprite_prefix.to_string(),
-        };
+        let directory = || vanilla_mcdoc_rs::SpriteSource::directory(source, sprite_prefix);
         let mut base_exists = false;
         for asset in &mut pack.assets {
             let Asset::Atlas(atlas) = asset else {
@@ -250,16 +246,19 @@ fn rebuild_atlases(pack: &mut ResourcePack, mappings: &TextureMappings) {
             }
             base_exists |= atlas.overlay.is_empty();
             atlas.json.sources.retain_mut(|source| match source {
-                java_assets_atlas_SpriteSource::Directory { .. } => false,
-                java_assets_atlas_SpriteSource::Single { resource, sprite } => {
-                    let Some(relocated) = mappings.assets_mapping.get(resource) else {
+                vanilla_mcdoc_rs::SpriteSource::Directory { .. } => false,
+                vanilla_mcdoc_rs::SpriteSource::Single {
+                    resource, sprite, ..
+                } => {
+                    let resource_id = Identifier::from(&*resource);
+                    let Some(relocated) = mappings.assets_mapping.get(&resource_id) else {
                         return true;
                     };
                     let original_sprite = sprite.as_ref().unwrap_or(resource);
                     let mapped_sprite = mappings
                         .refenrence_mappings
                         .get(&original_sprite.to_string())
-                        .map(|id| Identifier::parse(id));
+                        .map(|id| vanilla_mcdoc_rs::Identifier::parse(id));
                     if let Some(name) = relocated.path.strip_prefix(asset_prefix)
                         && let Some(mapped_sprite) = &mapped_sprite
                         && mapped_sprite.namespace == relocated.namespace
@@ -269,12 +268,13 @@ fn rebuild_atlases(pack: &mut ResourcePack, mappings: &TextureMappings) {
                     }
 
                     *sprite = Some(mapped_sprite.unwrap_or_else(|| original_sprite.clone()));
-                    *resource = relocated.clone();
+                    *resource = vanilla_mcdoc_rs::Identifier::from(relocated);
                     true
                 }
-                java_assets_atlas_SpriteSource::Unstitch { resource, .. } => {
-                    if let Some(relocated) = mappings.assets_mapping.get(resource) {
-                        *resource = relocated.clone();
+                vanilla_mcdoc_rs::SpriteSource::Unstitch { resource, .. } => {
+                    let resource_id = Identifier::from(&*resource);
+                    if let Some(relocated) = mappings.assets_mapping.get(&resource_id) {
+                        *resource = vanilla_mcdoc_rs::Identifier::from(relocated);
                     }
                     true
                 }
@@ -286,8 +286,9 @@ fn rebuild_atlases(pack: &mut ResourcePack, mappings: &TextureMappings) {
         if !base_exists {
             pack.assets.push(Asset::Atlas(Atlas {
                 overlay: String::new(),
-                json: java_assets_atlas_Atlas {
+                json: vanilla_mcdoc_rs::Atlas {
                     sources: vec![directory()],
+                    extra: serde_json::Map::new(),
                 },
                 atlas_type,
             }));
