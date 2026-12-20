@@ -15,6 +15,8 @@ public final class Options {
     private final boolean renameFiles;
     private final boolean blockUnzipping;
     private final boolean corruptPngFiles;
+    private final boolean rawJson;
+    private final boolean keepUnknownFields;
     @NotNull
     private final Optional<Integer> numThreads;
     @NotNull
@@ -29,12 +31,63 @@ public final class Options {
                    @NotNull Optional<Integer> numThreads,
                    @NotNull Optional<MinecraftVersion> targetVersion
     ) {
+        this(
+                compression,
+                shaderCompression,
+                soundQuality,
+                renameFiles,
+                blockUnzipping,
+                corruptPngFiles,
+                false,
+                false,
+                numThreads,
+                targetVersion
+        );
+    }
+
+    public Options(@NotNull Compression compression,
+                   @NotNull ShaderCompression shaderCompression,
+                   @NotNull SoundQuality soundQuality,
+                   boolean renameFiles,
+                   boolean blockUnzipping,
+                   boolean corruptPngFiles,
+                   boolean rawJson,
+                   @NotNull Optional<Integer> numThreads,
+                   @NotNull Optional<MinecraftVersion> targetVersion
+    ) {
+        this(
+                compression,
+                shaderCompression,
+                soundQuality,
+                renameFiles,
+                blockUnzipping,
+                corruptPngFiles,
+                rawJson,
+                false,
+                numThreads,
+                targetVersion
+        );
+    }
+
+    public Options(@NotNull Compression compression,
+                   @NotNull ShaderCompression shaderCompression,
+                   @NotNull SoundQuality soundQuality,
+                   boolean renameFiles,
+                   boolean blockUnzipping,
+                   boolean corruptPngFiles,
+                   boolean rawJson,
+                   boolean keepUnknownFields,
+                   @NotNull Optional<Integer> numThreads,
+                   @NotNull Optional<MinecraftVersion> targetVersion
+    ) {
         this.compression = compression;
         this.shaderCompression = shaderCompression;
         this.soundQuality = soundQuality;
         this.renameFiles = renameFiles;
         this.blockUnzipping = blockUnzipping;
         this.corruptPngFiles = corruptPngFiles;
+        this.rawJson = rawJson;
+        this.keepUnknownFields = keepUnknownFields;
         this.numThreads = numThreads;
         this.targetVersion = targetVersion;
     }
@@ -106,6 +159,14 @@ public final class Options {
         return corruptPngFiles;
     }
 
+    public boolean rawJson() {
+        return rawJson;
+    }
+
+    public boolean keepUnknownFields() {
+        return keepUnknownFields;
+    }
+
     @NotNull
     public Optional<Integer> numThreads() {
         return numThreads;
@@ -127,13 +188,15 @@ public final class Options {
                 this.renameFiles == that.renameFiles &&
                 this.blockUnzipping == that.blockUnzipping &&
                 this.corruptPngFiles == that.corruptPngFiles &&
+                this.rawJson == that.rawJson &&
+                this.keepUnknownFields == that.keepUnknownFields &&
                 Objects.equals(this.numThreads, that.numThreads) &&
                 Objects.equals(this.targetVersion, that.targetVersion);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(compression, shaderCompression, soundQuality, renameFiles, blockUnzipping, corruptPngFiles, numThreads, targetVersion);
+        return Objects.hash(compression, shaderCompression, soundQuality, renameFiles, blockUnzipping, corruptPngFiles, rawJson, keepUnknownFields, numThreads, targetVersion);
     }
 
     @Override
@@ -145,6 +208,8 @@ public final class Options {
                 "renameFiles=" + renameFiles + ", " +
                 "blockUnzipping=" + blockUnzipping + ", " +
                 "corruptPngFiles=" + corruptPngFiles + ", " +
+                "rawJson=" + rawJson + ", " +
+                "keepUnknownFields=" + keepUnknownFields + ", " +
                 "numThreads=" + numThreads + ", " +
                 "targetVersion=" + targetVersion + ']';
     }

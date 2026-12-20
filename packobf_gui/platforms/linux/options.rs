@@ -11,6 +11,8 @@ pub(super) struct Controls {
     rename: adw::SwitchRow,
     block: adw::SwitchRow,
     corrupt: adw::SwitchRow,
+    raw_json: adw::SwitchRow,
+    keep_unknown_fields: adw::SwitchRow,
     threads: gtk::SpinButton,
 }
 
@@ -118,6 +120,20 @@ impl Controls {
         advanced_group.add(&advanced);
         page.add(&advanced_group);
 
+        let raw_json = adw::SwitchRow::builder()
+            .title("Raw JSON mode")
+            .subtitle("Skip typed JSON parsing and only minify JSON files (disables file renaming).")
+            .active(defaults.raw_json)
+            .build();
+        advanced.add_row(&raw_json);
+
+        let keep_unknown_fields = adw::SwitchRow::builder()
+            .title("Keep unknown fields")
+            .subtitle("Preserve custom or modded JSON fields not defined by vanilla Minecraft.")
+            .active(defaults.keep_unknown_fields)
+            .build();
+        advanced.add_row(&keep_unknown_fields);
+
         let threads = gtk::SpinButton::with_range(0.0, 256.0, 1.0);
         threads.set_valign(gtk::Align::Center);
         threads.set_numeric(true);
@@ -137,6 +153,8 @@ impl Controls {
             rename,
             block,
             corrupt,
+            raw_json,
+            keep_unknown_fields,
             threads,
         }
     }
@@ -152,6 +170,8 @@ impl Controls {
             rename_files: self.rename.is_active(),
             block_unzipping: self.block.is_active(),
             corrupt_png_files: self.corrupt.is_active(),
+            raw_json: self.raw_json.is_active(),
+            keep_unknown_fields: self.keep_unknown_fields.is_active(),
             num_threads: (threads > 0).then_some(threads),
         }
     }
@@ -166,7 +186,13 @@ impl Controls {
             let changed = changed.clone();
             row.connect_selected_notify(move |_| changed());
         }
-        for row in [&self.rename, &self.block, &self.corrupt] {
+        for row in [
+            &self.rename,
+            &self.block,
+            &self.corrupt,
+            &self.raw_json,
+            &self.keep_unknown_fields,
+        ] {
             let changed = changed.clone();
             row.connect_active_notify(move |_| changed());
         }

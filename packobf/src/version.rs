@@ -1,7 +1,7 @@
 use clap::ValueEnum;
-use std::sync::atomic::{AtomicU8, Ordering};
-use std::sync::LazyLock;
 use serde::Deserialize;
+use std::sync::LazyLock;
+use std::sync::atomic::{AtomicU8, Ordering};
 
 #[repr(u8)]
 #[derive(ValueEnum, Clone, Debug, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
@@ -36,10 +36,25 @@ impl MinecraftVersion {
             _ => None,
         }
     }
+
+    pub fn to_mc_version(self) -> vanilla_mcdoc_rs::McVersion {
+        match self {
+            Self::V1_21_1 => vanilla_mcdoc_rs::McVersion::new(&[1, 21, 1]),
+            Self::V1_21_2 => vanilla_mcdoc_rs::McVersion::new(&[1, 21, 2]),
+            Self::V1_21_4 => vanilla_mcdoc_rs::McVersion::new(&[1, 21, 4]),
+            Self::V1_21_5 => vanilla_mcdoc_rs::McVersion::new(&[1, 21, 5]),
+            Self::V1_21_6 => vanilla_mcdoc_rs::McVersion::new(&[1, 21, 6]),
+            Self::V1_21_7 => vanilla_mcdoc_rs::McVersion::new(&[1, 21, 7]),
+            Self::V1_21_9 => vanilla_mcdoc_rs::McVersion::new(&[1, 21, 9]),
+            Self::V1_21_11 => vanilla_mcdoc_rs::McVersion::new(&[1, 21, 11]),
+            Self::V26_1 => vanilla_mcdoc_rs::McVersion::new(&[26, 1]),
+            Self::V26_2 => vanilla_mcdoc_rs::McVersion::new(&[26, 2]),
+            Self::V26_3 => vanilla_mcdoc_rs::McVersion::new(&[26, 3]),
+        }
+    }
 }
 
-pub static TARGET_VERSION: LazyLock<AtomicU8> =
-    LazyLock::new(|| AtomicU8::new(0));
+pub static TARGET_VERSION: LazyLock<AtomicU8> = LazyLock::new(|| AtomicU8::new(0));
 
 pub fn set_target_version(version: u8) {
     TARGET_VERSION.store(version, Ordering::Relaxed);
@@ -49,55 +64,6 @@ pub fn get_version() -> u8 {
     TARGET_VERSION.load(Ordering::Relaxed)
 }
 
-macro_rules! version_check {
-    ($name:ident, $version:ident, <) => {
-        pub fn $name<T>(_: T) -> bool {
-            // zero check required as if no version is set, it will be 0, which will always be less than any version
-            let version = get_version();
-            version != 0 && version < MinecraftVersion::$version as u8
-        }
-    };
-    ($name:ident, $version:ident, >) => {
-        pub fn $name<T>(_: T) -> bool {
-            get_version() > MinecraftVersion::$version as u8 // zero check isn't needed in this case
-        }
-    };
-    ($name:ident, $version1:ident, $version2:ident, <>) => {
-        pub fn $name<T>(_: T) -> bool {
-            let version = get_version();
-            if (MinecraftVersion::$version1 as u8) < (MinecraftVersion::$version2 as u8) {
-                version != 0 &&
-                (version < MinecraftVersion::$version1 as u8 || version > MinecraftVersion::$version2 as u8)
-            } else {
-                version != 0 &&
-                (version > MinecraftVersion::$version1 as u8 || version < MinecraftVersion::$version2 as u8)
-            }
-        }
-    };
+pub fn get_target_mc_version() -> Option<vanilla_mcdoc_rs::McVersion> {
+    MinecraftVersion::from_u8(get_version()).map(MinecraftVersion::to_mc_version)
 }
-
-version_check!(is_older_than_1_21_1, V1_21_1, <);
-version_check!(is_older_than_1_21_2, V1_21_2, <);
-version_check!(is_older_than_1_21_4, V1_21_4, <);
-version_check!(is_older_than_1_21_5, V1_21_5, <);
-version_check!(is_older_than_1_21_6, V1_21_6, <);
-version_check!(is_older_than_1_21_7, V1_21_7, <);
-version_check!(is_older_than_1_21_9, V1_21_9, <);
-version_check!(is_older_than_1_21_11, V1_21_11, <);
-version_check!(is_older_than_26_1, V26_1, <);
-version_check!(is_older_than_26_2, V26_2, <);
-version_check!(is_older_than_26_3, V26_3, <);
-
-version_check!(is_newer_than_1_21_1, V1_21_1, >);
-version_check!(is_newer_than_1_21_2, V1_21_2, >);
-version_check!(is_newer_than_1_21_4, V1_21_4, >);
-version_check!(is_newer_than_1_21_5, V1_21_5, >);
-version_check!(is_newer_than_1_21_6, V1_21_6, >);
-version_check!(is_newer_than_1_21_7, V1_21_7, >);
-version_check!(is_newer_than_1_21_9, V1_21_9, >);
-version_check!(is_newer_than_1_21_11, V1_21_11, >);
-version_check!(is_newer_than_26_1, V26_1, >);
-version_check!(is_newer_than_26_2, V26_2, >);
-version_check!(is_newer_than_26_3, V26_3, >);
-
-version_check!(is_not_between_26_1_and_26_2, V26_1, V26_2, <>);

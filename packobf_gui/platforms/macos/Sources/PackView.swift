@@ -187,6 +187,12 @@ struct PackView: View {
             .accessibilityValue(advancedExpanded ? "Expanded" : "Collapsed")
 
             if advancedExpanded {
+                toggle("Raw JSON mode",
+                       detail: "Skip typed JSON parsing and only minify JSON files (disables file renaming).",
+                       key: \.raw_json)
+                toggle("Keep unknown fields",
+                       detail: "Preserve custom or modded JSON fields not defined by vanilla Minecraft.",
+                       key: \.keep_unknown_fields)
                 settingRow("Worker threads", detail: "Zero for automatic") {
                     workerThreads
                 }

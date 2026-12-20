@@ -13,44 +13,11 @@ use libdeflater::{Decompressor, adler32};
 use packobf::cache::{Cache, ItemType};
 use packobf::deflate::libdeflater::{libdeflater_deflate, libdeflater_zlib};
 use packobf::options::{Compression, Options, Preset, ShaderCompression, SoundQuality};
-use packobf::utils::clean_json_numbers;
 use packobf::version::{
-    MinecraftVersion, get_version, is_newer_than_1_21_1, is_newer_than_1_21_2,
-    is_newer_than_1_21_4, is_newer_than_1_21_5, is_newer_than_26_3, is_not_between_26_1_and_26_2,
-    is_older_than_1_21_1, is_older_than_1_21_2, is_older_than_1_21_4, is_older_than_1_21_5,
-    is_older_than_26_3, set_target_version,
+    MinecraftVersion, get_target_mc_version, get_version, set_target_version,
 };
-use serde_json::json;
 use sha2::{Digest, Sha256};
 use std::io;
-use packobf::resource_pack::files::atlas::directory_source_prefix;
-
-#[test]
-fn test_clean_json_numbers_converts_whole_floats_recursively() {
-    let mut val = json!({
-        "zero": 0.0,
-        "positive": 42.0,
-        "negative": -7.0,
-        "fractional": 1.5,
-        "nested": [1.0, 2.25, {"deep": -0.0, "text": "1.0", "flag": true, "nil": null}]
-    });
-
-    clean_json_numbers(&mut val);
-
-    assert_eq!(serde_json::to_string(&val["zero"]).unwrap(), "0");
-    assert_eq!(serde_json::to_string(&val["positive"]).unwrap(), "42");
-    assert_eq!(serde_json::to_string(&val["negative"]).unwrap(), "-7");
-    assert_eq!(serde_json::to_string(&val["fractional"]).unwrap(), "1.5");
-    assert_eq!(serde_json::to_string(&val["nested"][0]).unwrap(), "1");
-    assert_eq!(serde_json::to_string(&val["nested"][1]).unwrap(), "2.25");
-    assert_eq!(
-        serde_json::to_string(&val["nested"][2]["deep"]).unwrap(),
-        "0"
-    );
-    assert_eq!(val["nested"][2]["text"], json!("1.0"));
-    assert_eq!(val["nested"][2]["flag"], json!(true));
-    assert!(val["nested"][2]["nil"].is_null());
-}
 
 #[test]
 fn test_options_presets_and_enums() {
@@ -59,6 +26,8 @@ fn test_options_presets_and_enums() {
     assert!(!fast.rename_files);
     assert!(!fast.block_unzipping);
     assert!(!fast.corrupt_png_files);
+    assert!(!fast.raw_json);
+    assert!(!fast.keep_unknown_fields);
     assert_eq!(fast.shader_compression, ShaderCompression::None);
     assert_eq!(fast.sound_quality, SoundQuality::Dynamic);
 
@@ -67,12 +36,16 @@ fn test_options_presets_and_enums() {
     assert!(!normal.rename_files);
     assert!(!normal.block_unzipping);
     assert!(!normal.corrupt_png_files);
+    assert!(!normal.raw_json);
+    assert!(!normal.keep_unknown_fields);
 
     let best = Options::from_preset(Preset::Best);
     assert!(matches!(best.compression, Compression::Normal));
     assert!(best.rename_files);
     assert!(best.block_unzipping);
     assert!(best.corrupt_png_files);
+    assert!(!best.raw_json);
+    assert!(!best.keep_unknown_fields);
 
     assert!(matches!(Compression::from_u8(0), Compression::Fast));
     assert!(matches!(Compression::from_u8(1), Compression::Normal));
@@ -131,27 +104,20 @@ fn test_minecraft_version_from_u8_and_checks() {
     assert_eq!(MinecraftVersion::from_u8(0), None);
     assert_eq!(MinecraftVersion::from_u8(100), None);
 
-    // Unset (0): neither older nor newer
+    // Unset (0): no target McVersion
     assert_eq!(get_version(), 0);
-    assert!(!is_older_than_1_21_1(()));
-    assert!(!is_older_than_1_21_4(()));
-    assert!(!is_older_than_26_3(()));
-    assert!(!is_newer_than_1_21_1(()));
-    assert!(!is_newer_than_26_3(()));
+    assert_eq!(get_target_mc_version(), None);
 
     // Target 1.21.4
     set_target_version(MinecraftVersion::V1_21_4 as u8);
     assert_eq!(get_version(), 46);
-    assert!(!is_older_than_1_21_1(()));
-    assert!(!is_older_than_1_21_2(()));
-    assert!(!is_older_than_1_21_4(()));
-    assert!(is_older_than_1_21_5(()));
-    assert!(is_older_than_26_3(()));
-
-    assert!(is_newer_than_1_21_1(()));
-    assert!(is_newer_than_1_21_2(()));
-    assert!(!is_newer_than_1_21_4(()));
-    assert!(!is_newer_than_1_21_5(()));
+    assert_eq!(
+        get_target_mc_version(),
+        Some(vanilla_mcdoc_rs::McVersion::new(&[1, 21, 4]))
+    );
+    assert!(MinecraftVersion::V1_21_1.to_mc_version() < MinecraftVersion::V1_21_4.to_mc_version());
+    assert!(MinecraftVersion::V1_21_11.to_mc_version() < MinecraftVersion::V26_1.to_mc_version());
+    assert!(MinecraftVersion::V26_1.to_mc_version() < MinecraftVersion::V26_3.to_mc_version());
 }
 
 #[test]
@@ -285,56 +251,4 @@ fn test_cache_isolation_roundtrip_and_errors() {
     // Non-existent file
     let missing = unique_temp_path("cache_missing");
     assert!(Cache::load_from_file(missing.to_str().unwrap()).is_err());
-}
-
-#[test]
-fn test_is_not_between_26_1_and_26_2() {
-    let _guard = GlobalStateGuard::new();
-
-    // Unset (0) should return false
-    assert!(!is_not_between_26_1_and_26_2(()));
-
-    // Versions outside [26.1, 26.2] should return true
-    set_target_version(MinecraftVersion::V1_21_4 as u8);
-    assert!(is_not_between_26_1_and_26_2(()));
-
-    set_target_version(MinecraftVersion::V26_3 as u8);
-    assert!(is_not_between_26_1_and_26_2(()));
-
-    // Versions within [26.1, 26.2] should return false
-    set_target_version(MinecraftVersion::V26_1 as u8);
-    assert!(!is_not_between_26_1_and_26_2(()));
-
-    set_target_version(MinecraftVersion::V26_2 as u8);
-    assert!(!is_not_between_26_1_and_26_2(()));
-}
-
-#[test]
-fn test_clean_json_numbers_preserves_values_outside_i64_range() {
-    let mut val = json!({
-        "max_u64": u64::MAX,
-        "large_float": 1e20
-    });
-
-    clean_json_numbers(&mut val);
-
-    assert_eq!(val["max_u64"].as_u64(), Some(u64::MAX));
-    assert!((val["large_float"].as_f64().unwrap() - 1e20).abs() < 1e10);
-}
-
-#[test]
-fn test_clean_json_numbers_refuses_large_exponents() {
-    let mut val = serde_json::from_str("{\"large_positive_exponent\": 1e+100000, \"large_negative_exponent\": 1e-100000}").unwrap();
-
-    clean_json_numbers(&mut val);
-    assert_eq!(val["large_positive_exponent"].as_number().unwrap().as_str(), "1e+100000");
-    assert_eq!(val["large_negative_exponent"].as_number().unwrap().as_str(), "1e-100000");
-}
-
-
-#[test]
-fn test_directory_source_prefix() {
-    assert_eq!(directory_source_prefix(""), "");
-    assert_eq!(directory_source_prefix("dir/"), "dir/");
-    assert_eq!(directory_source_prefix("dir"), "dir/");
 }

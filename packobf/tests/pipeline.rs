@@ -847,3 +847,284 @@ fn test_pipeline_nested_overlay_directory_without_target_version() {
         "nested overlay model should be relocated to '{expected_model_path}'"
     );
 }
+
+#[test]
+fn test_pipeline_sounds_default_type_and_font_png_suffix_regression() {
+    let _guard = GlobalStateGuard::new();
+
+    let font_png = make_png(8, 8, 70);
+    #[cfg(feature = "vorbis_rs")]
+    let default_ogg = common::make_ogg(22050, 1, 0.15, 440.0);
+    #[cfg(feature = "vorbis_rs")]
+    let explicit_ogg = common::make_ogg(22050, 1, 0.15, 550.0);
+    #[cfg(feature = "vorbis_rs")]
+    let namespaced_ogg = common::make_ogg(22050, 1, 0.15, 660.0);
+
+    #[allow(unused_mut)]
+    let mut files: Vec<(&str, &[u8])> = vec![
+        (
+            "pack.mcmeta",
+            br#"{"pack":{"pack_format":46,"description":"Regression"}}"#,
+        ),
+        (
+            "assets/custom/font/icons.json",
+            br#"{
+                "providers": [
+                    {"type": "bitmap", "file": "custom:font/glyphs.png", "ascent": 7, "chars": ["A"]}
+                ]
+            }"#,
+        ),
+        ("assets/custom/textures/font/glyphs.png", &font_png),
+    ];
+    #[cfg(feature = "vorbis_rs")]
+    {
+        files.push((
+            "assets/custom/sounds.json",
+            br#"{
+                "sfx.combo": {
+                    "sounds": [
+                        {"name": "custom:sfx/default_file", "volume": 0.75},
+                        {"type": "file", "name": "custom:sfx/explicit_file"},
+                        {"type": "minecraft:file", "name": "custom:sfx/namespaced_file"},
+                        {"type": "event", "name": "custom:sfx.event_ref"},
+                        {"type": "minecraft:event", "name": "custom:sfx.namespaced_event_ref"}
+                    ]
+                }
+            }"#,
+        ));
+        files.push(("assets/custom/sounds/sfx/default_file.ogg", &default_ogg));
+        files.push(("assets/custom/sounds/sfx/explicit_file.ogg", &explicit_ogg));
+        files.push((
+            "assets/custom/sounds/sfx/namespaced_file.ogg",
+            &namespaced_ogg,
+        ));
+    }
+
+    let input_zip = build_input_zip(&files, &[]);
+    let mut opts = Options::fast();
+    opts.rename_files = true;
+
+    let (out, _logs, final_progress) = run_pipeline(input_zip, &opts, &None);
+    assert!(matches!(final_progress, Progress::Done));
+
+    let font_json = out.json("assets/custom/font/icons.json");
+    let font_file = font_json["providers"][0]["file"].as_str().unwrap();
+    assert!(
+        font_file.starts_with("_:") && font_file.ends_with(".png"),
+        "expected renamed font bitmap with .png suffix, got '{font_file}'"
+    );
+    let font_tex_id = font_file.strip_suffix(".png").unwrap();
+    assert!(
+        out.get(&resolve_id_to_path(font_tex_id, "textures", "png"))
+            .is_some()
+    );
+
+    #[cfg(feature = "vorbis_rs")]
+    {
+        let sounds_json = out.json("assets/custom/sounds.json");
+        let list = sounds_json["sfx.combo"]["sounds"].as_array().unwrap();
+        for idx in 0..3 {
+            let mapped = list[idx]["name"].as_str().unwrap();
+            assert!(
+                mapped.starts_with("_:"),
+                "sound entry {idx} should be remapped, got '{mapped}'"
+            );
+            assert!(
+                out.get(&resolve_id_to_path(mapped, "sounds", "ogg"))
+                    .is_some(),
+                "remapped sound '{mapped}' missing from output ZIP"
+            );
+        }
+        assert_eq!(list[3]["type"], "event");
+        assert_eq!(list[3]["name"], "custom:sfx.event_ref");
+        assert_eq!(list[4]["type"], "minecraft:event");
+        assert_eq!(list[4]["name"], "custom:sfx.namespaced_event_ref");
+    }
+}
+
+#[test]
+fn test_pipeline_raw_json_disables_rename_and_preserves_version_fields() {
+    let _guard = GlobalStateGuard::new();
+
+    let tex = make_png(8, 8, 71);
+    let input_zip = build_input_zip(
+        &[
+            (
+                "pack.mcmeta",
+                br#"{ "pack": { "pack_format": 46, "description": "Raw JSON test" } }"#,
+            ),
+            (
+                "assets/custom/models/item/legacy_tool.json",
+                br##"{
+                    "parent": "minecraft:item/generated",
+                    "textures": { "layer0": "custom:item/legacy_tool" },
+                    "elements": [{
+                        "from": [0.0, 0.0, 0.0],
+                        "to": [16.0, 16.0, 16.0],
+                        "faces": { "up": { "texture": "#layer0" } }
+                    }],
+                    "overrides": [
+                        { "predicate": { "custom_model_data": 1.0 }, "model": "custom:item/legacy_tool" }
+                    ]
+                }"##,
+            ),
+            (
+                "assets/custom/items/legacy_tool.json",
+                br#"{ "model": { "type": "minecraft:model", "model": "custom:item/legacy_tool" } }"#,
+            ),
+            ("assets/custom/textures/item/legacy_tool.png", &tex),
+        ],
+        &[],
+    );
+
+    let mut opts = Options::fast();
+    opts.raw_json = true;
+    opts.rename_files = true;
+    opts.target_version = Some(MinecraftVersion::V1_21_4);
+
+    let (out, logs, final_progress) = run_pipeline(input_zip, &opts, &None);
+    assert!(matches!(final_progress, Progress::Done));
+
+    assert!(
+        logs.iter().any(|l| {
+            matches!(l.level, LogLevel::Warning)
+                && l.message.contains("rename_files")
+                && l.message.contains("raw-json")
+        }),
+        "expected warning about disabling rename_files in raw JSON mode, got: {logs:?}"
+    );
+
+    // No files should be renamed
+    assert!(
+        !out.entries
+            .iter()
+            .any(|e| e.filename.starts_with("assets/_/")),
+        "raw_json mode must not rename files"
+    );
+    assert!(
+        out.get("assets/custom/models/item/legacy_tool.json")
+            .is_some()
+    );
+    assert!(
+        out.get("assets/custom/textures/item/legacy_tool.png")
+            .is_some()
+    );
+    assert!(out.get("assets/custom/items/legacy_tool.json").is_some());
+
+    // Model JSON is still minified and number-cleaned, while version-gated `overrides` is preserved
+    let model_text = out.text("assets/custom/models/item/legacy_tool.json");
+    assert!(!model_text.contains('\n'));
+    assert!(model_text.contains("[16,16,16]"));
+    let model_json = out.json("assets/custom/models/item/legacy_tool.json");
+    assert!(model_json.get("overrides").is_some());
+    assert_eq!(model_json["overrides"][0]["predicate"]["custom_model_data"], 1);
+}
+
+#[test]
+fn test_pipeline_strip_unknown_fields_default_and_keep_unknown_fields_flag() {
+    let _guard = GlobalStateGuard::new();
+
+    let tex = make_png(8, 8, 72);
+    let input_zip = build_input_zip(
+        &[
+            (
+                "pack.mcmeta",
+                br#"{
+                    "pack": { "pack_format": 46, "description": "Unknown fields test" },
+                    "custom_mod_meta": { "enabled": true, "num": 2.0 }
+                }"#,
+            ),
+            (
+                "assets/custom/models/block/bench.json",
+                br##"{
+                    "credit": "Made with Blockbench",
+                    "groups": [0],
+                    "textures": { "all": "custom:block/bench" },
+                    "elements": [{
+                        "name": "cube",
+                        "from": [0.0, 0.0, 0.0],
+                        "to": [16.0, 16.0, 16.0],
+                        "faces": { "up": { "texture": "#all" } }
+                    }]
+                }"##,
+            ),
+            (
+                "assets/minecraft/atlases/blocks.json",
+                br#"{
+                    "custom_atlas_meta": true,
+                    "sources": [
+                        { "type": "single", "resource": "custom:block/bench", "note": "keep_me" },
+                        { "type": "mod:custom_source", "value": 42 }
+                    ]
+                }"#,
+            ),
+            (
+                "assets/custom/models/equipment/legacy_armor.json",
+                br#"{
+                    "layers": {
+                        "humanoid": [{ "texture": "custom:legacy_armor" }]
+                    },
+                    "custom_eq_note": "bench"
+                }"#,
+            ),
+            ("assets/custom/textures/block/bench.png", &tex),
+        ],
+        &[],
+    );
+
+    // Default (keep_unknown_fields: false): strip unknown fields from models, atlases, and
+    // equipment, while always preserving custom fields in pack.mcmeta.
+    let (out_stripped, _, final_progress) = run_pipeline(input_zip.clone(), &Options::fast(), &None);
+    assert!(matches!(final_progress, Progress::Done));
+
+    let mcmeta_stripped = out_stripped.json("pack.mcmeta");
+    assert_eq!(mcmeta_stripped["custom_mod_meta"]["enabled"], true);
+    assert_eq!(mcmeta_stripped["custom_mod_meta"]["num"], 2);
+
+    let model_stripped = out_stripped.json("assets/custom/models/block/bench.json");
+    assert!(model_stripped.get("credit").is_none());
+    assert!(model_stripped.get("groups").is_none());
+    assert!(model_stripped["elements"][0].get("name").is_none());
+    assert_eq!(model_stripped["textures"]["all"], "custom:block/bench");
+
+    let atlas_stripped = out_stripped.json("assets/minecraft/atlases/blocks.json");
+    assert!(atlas_stripped.get("custom_atlas_meta").is_none());
+    let sources_stripped = atlas_stripped["sources"].as_array().unwrap();
+    assert_eq!(sources_stripped.len(), 1);
+    assert_eq!(sources_stripped[0]["type"], "single");
+    assert!(sources_stripped[0].get("note").is_none());
+
+    // Legacy 1.21.2-1.21.3 equipment path round-trips under models/equipment/
+    let eq_stripped = out_stripped.json("assets/custom/models/equipment/legacy_armor.json");
+    assert!(out_stripped.get("assets/custom/equipment/legacy_armor.json").is_none());
+    assert_eq!(
+        eq_stripped["layers"]["humanoid"][0]["texture"],
+        "custom:legacy_armor"
+    );
+    assert!(eq_stripped.get("custom_eq_note").is_none());
+
+    // With keep_unknown_fields: true, custom fields in models, atlases, and equipment are preserved.
+    let mut keep_opts = Options::fast();
+    keep_opts.keep_unknown_fields = true;
+    let (out_kept, _, final_progress) = run_pipeline(input_zip, &keep_opts, &None);
+    assert!(matches!(final_progress, Progress::Done));
+
+    let mcmeta_kept = out_kept.json("pack.mcmeta");
+    assert_eq!(mcmeta_kept["custom_mod_meta"]["enabled"], true);
+
+    let model_kept = out_kept.json("assets/custom/models/block/bench.json");
+    assert_eq!(model_kept["credit"], "Made with Blockbench");
+    assert_eq!(model_kept["groups"], serde_json::json!([0]));
+    assert_eq!(model_kept["elements"][0]["name"], "cube");
+
+    let atlas_kept = out_kept.json("assets/minecraft/atlases/blocks.json");
+    assert_eq!(atlas_kept["custom_atlas_meta"], true);
+    let sources_kept = atlas_kept["sources"].as_array().unwrap();
+    assert_eq!(sources_kept.len(), 2);
+    assert_eq!(sources_kept[0]["note"], "keep_me");
+    assert_eq!(sources_kept[1]["type"], "mod:custom_source");
+    assert_eq!(sources_kept[1]["value"], 42);
+
+    let eq_kept = out_kept.json("assets/custom/models/equipment/legacy_armor.json");
+    assert_eq!(eq_kept["custom_eq_note"], "bench");
+}

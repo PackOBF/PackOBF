@@ -19,6 +19,8 @@ pub struct Settings {
     rename_files: u8,
     block_unzipping: u8,
     corrupt_png_files: u8,
+    raw_json: u8,
+    keep_unknown_fields: u8,
     worker_threads: u32,
 }
 
@@ -57,6 +59,8 @@ impl Settings {
             rename_files: self.rename_files != 0,
             block_unzipping: self.block_unzipping != 0,
             corrupt_png_files: self.corrupt_png_files != 0,
+            raw_json: self.raw_json != 0,
+            keep_unknown_fields: self.keep_unknown_fields != 0,
             num_threads: (self.worker_threads > 0).then_some(self.worker_threads as usize),
         })
     }
@@ -88,6 +92,8 @@ pub extern "C" fn packobf_gui_defaults() -> Settings {
         rename_files: u8::from(options.rename_files),
         block_unzipping: u8::from(options.block_unzipping),
         corrupt_png_files: u8::from(options.corrupt_png_files),
+        raw_json: u8::from(options.raw_json),
+        keep_unknown_fields: u8::from(options.keep_unknown_fields),
         worker_threads: options.num_threads.unwrap_or(0) as u32,
     }
 }
@@ -223,12 +229,20 @@ mod tests {
         assert_eq!(options.sound_quality, SoundQuality::Dynamic);
         assert_eq!(options.target_version, None);
         assert_eq!(options.num_threads, None);
-        assert!(options.rename_files && options.corrupt_png_files && !options.block_unzipping);
+        assert!(
+            options.rename_files
+                && options.corrupt_png_files
+                && !options.block_unzipping
+                && !options.raw_json
+                && !options.keep_unknown_fields
+        );
 
         settings.compression = 0;
         settings.shader_compression = 3;
         settings.sound_quality = 12;
         settings.target_version = 97;
+        settings.raw_json = 1;
+        settings.keep_unknown_fields = 1;
         settings.worker_threads = 256;
         let options = settings.options().unwrap();
         assert!(matches!(options.compression, Compression::Fast));
@@ -238,6 +252,8 @@ mod tests {
         );
         assert_eq!(options.sound_quality, SoundQuality::Ten);
         assert_eq!(options.target_version, Some(MinecraftVersion::V26_3));
+        assert!(options.raw_json);
+        assert!(options.keep_unknown_fields);
         assert_eq!(options.num_threads, Some(256));
 
         settings.worker_threads = 257;

@@ -10,6 +10,8 @@
   * [Corrupt PNG images (`corrupt_png_files`)](#corrupt-png-images-corrupt_png_files)
   * [Target version (`target_version`)](#target-version-target_version)
   * [Advanced options](#advanced-options)
+    * [Raw JSON mode (`raw_json`)](#raw-json-mode-raw_json)
+    * [Keep unknown fields (`keep_unknown_fields`)](#keep-unknown-fields-keep_unknown_fields)
     * [Num Thread (`num_threads`)](#num-thread-num_threads)
 <!-- TOC -->
 
@@ -100,6 +102,32 @@ do not exist on the chosen Minecraft version and the `items` folder for versions
 ---
 
 ## Advanced options
+
+### Raw JSON mode (`raw_json`)
+
+CLI flag: `-R` / `--raw-json`.
+
+Skips typed JSON parsing (`models`, `blockstates`, `items`, `font`, `atlases`, `lang`, `equipment`, and `sounds.json`)
+and instead parses `.json` files as generic JSON, minifying them without modifying their structure or fields.
+`pack.mcmeta` is still parsed normally so overlays and shaders continue to work.
+
+> [!NOTE]
+> Enabling `raw_json` automatically disables `rename_files` (with a warning if both are enabled) and skips
+> unused/unresolved reference checking as well as typed JSON optimizations (such as stripping default values, unknown
+> fields, version-specific JSON fields). Non-JSON optimizations (PNG textures, OGG sounds, shaders, overlay filtering, 
+> and ZIP archive optimization) still run normally.
+
+### Keep unknown fields (`keep_unknown_fields`)
+
+CLI flag: `-k` / `--keep-unknown-fields`.
+
+By default, PackOBF strips JSON fields that are not defined in vanilla Minecraft's schema when serializing typed
+resource pack files (`models`, `blockstates`, `items`, `font`, `atlases`, `equipment`, and `sounds.json`). Enabling
+this option preserves unknown or custom fields (such as fields used by mods or external tools) while still running
+typed parsing, reference checking, file renaming, default value removal, and minification.
+
+> [!NOTE]
+> This option has no effect when `raw_json` is enabled, since typed JSON parsing is already skipped.
 
 ### Num Thread (`num_threads`)
 

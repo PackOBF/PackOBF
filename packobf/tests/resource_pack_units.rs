@@ -19,9 +19,7 @@ use packobf::resource_pack::files::shader::{Shader, optimize_shaders};
 use packobf::resource_pack::files::sound::Sound;
 use packobf::resource_pack::files::sounds::SoundDefinitions;
 use packobf::resource_pack::files::texture::Texture;
-use packobf::resource_pack::identifier::{
-    Identifier, ModelId, SoundId, TextureId, TextureIdWithExt,
-};
+use packobf::resource_pack::identifier::Identifier;
 use packobf::resource_pack::mapping::{
     IdCategory, IdUsageCounter, Mapping, get_id_usage_counter, set_mappings,
 };
@@ -49,36 +47,54 @@ fn test_identifier_parse_display_and_serde() {
 }
 
 #[test]
-fn test_id_wrappers_count_usage_and_apply_mappings() {
+fn test_mcdoc_assets_count_usage_and_apply_mappings() {
     let _guard = GlobalStateGuard::new();
 
-    let model: ModelId = serde_json::from_str("\"custom:item/blade\"").unwrap();
-    let texture: TextureId = serde_json::from_str("\"custom:item/blade_tex\"").unwrap();
-    let font_tex: TextureIdWithExt = serde_json::from_str("\"custom:font/glyphs.png\"").unwrap();
-    let sound: SoundId = serde_json::from_str("\"custom:sfx/slash\"").unwrap();
-
-    assert_eq!(model.0, Identifier::new("custom", "item/blade"));
-    assert_eq!(texture.0, Identifier::new("custom", "item/blade_tex"));
-    assert_eq!(font_tex.0, Identifier::new("custom", "font/glyphs"));
-    assert_eq!(sound.0, Identifier::new("custom", "sfx/slash"));
+    let model = Model::from_json(
+        "",
+        Identifier::new("custom", "item/blade_holder"),
+        r#"{"parent":"custom:item/blade","textures":{"layer0":"custom:item/blade_tex"}}"#,
+    )
+    .unwrap();
+    let font = Font::from_json(
+        "",
+        Identifier::new("custom", "hud"),
+        r#"{"providers":[{"type":"bitmap","file":"custom:font/glyphs.png","ascent":7,"chars":["A"]}]}"#,
+    )
+    .unwrap();
+    let sounds = SoundDefinitions::from_json(
+        "",
+        "custom",
+        r#"{"sfx.slash":{"sounds":["custom:sfx/slash"]}}"#,
+    )
+    .unwrap();
 
     let counter = get_id_usage_counter();
-    assert_eq!(counter.get_usage_count(&model.0, IdCategory::Model), 1);
-    assert_eq!(counter.get_usage_count(&texture.0, IdCategory::Texture), 1);
-    assert_eq!(counter.get_usage_count(&font_tex.0, IdCategory::Texture), 1);
-    assert_eq!(counter.get_usage_count(&sound.0, IdCategory::Sound), 1);
+    assert_eq!(
+        counter.get_usage_count(&Identifier::new("custom", "item/blade"), IdCategory::Model),
+        1
+    );
+    assert_eq!(
+        counter.get_usage_count(
+            &Identifier::new("custom", "item/blade_tex"),
+            IdCategory::Texture
+        ),
+        1
+    );
+    assert_eq!(
+        counter.get_usage_count(
+            &Identifier::new("custom", "font/glyphs"),
+            IdCategory::Texture
+        ),
+        1
+    );
+    assert_eq!(
+        counter.get_usage_count(&Identifier::new("custom", "sfx/slash"), IdCategory::Sound),
+        1
+    );
     assert_eq!(
         counter.font_textures.pop().as_deref(),
         Some("custom:font/glyphs")
-    );
-
-    assert_eq!(
-        serde_json::to_string(&model).unwrap(),
-        "\"custom:item/blade\""
-    );
-    assert_eq!(
-        serde_json::to_string(&font_tex).unwrap(),
-        "\"custom:font/glyphs.png\""
     );
 
     let mut mappings = Mapping::default();
@@ -98,10 +114,15 @@ fn test_id_wrappers_count_usage_and_apply_mappings() {
         .insert("custom:sfx/slash".to_string(), "_:d".to_string());
     set_mappings(mappings);
 
-    assert_eq!(serde_json::to_string(&model).unwrap(), "\"_:a\"");
-    assert_eq!(serde_json::to_string(&texture).unwrap(), "\"_:./b\"");
-    assert_eq!(serde_json::to_string(&font_tex).unwrap(), "\"_:c.png\"");
-    assert_eq!(serde_json::to_string(&sound).unwrap(), "\"_:d\"");
+    let model_val: serde_json::Value = serde_json::from_str(&model.to_string()).unwrap();
+    assert_eq!(model_val["parent"], "_:a");
+    assert_eq!(model_val["textures"]["layer0"], "_:./b");
+
+    let font_val: serde_json::Value = serde_json::from_str(&font.to_string()).unwrap();
+    assert_eq!(font_val["providers"][0]["file"], "_:c.png");
+
+    let sounds_val: serde_json::Value = serde_json::from_str(&sounds.to_string()).unwrap();
+    assert_eq!(sounds_val["sfx.slash"]["sounds"][0], "_:d");
 }
 
 #[test]
@@ -349,7 +370,7 @@ fn test_model_mapping_int_coercion_and_version_gated_fields() {
             .get("shade_direction_override")
             .is_none()
     );
-    assert_eq!(v1_21_1["elements"][0]["faces"]["up"]["rotation"], 90);
+    assert_eq!(v1_21_1["elements"][0]["faces"]["up"]["rotation"], "90");
     assert_eq!(v1_21_1["elements"][0]["faces"]["up"]["tintindex"], 0);
 
     set_target_version(MinecraftVersion::V26_3 as u8);
@@ -502,7 +523,7 @@ fn test_blockstate_item_font_lang_sounds_and_asset_paths() {
 
     let mp_val: serde_json::Value = serde_json::from_str(&mp.to_string()).unwrap();
     assert_eq!(mp_val["multipart"][0]["apply"][0]["model"], "_:m");
-    assert_eq!(mp_val["multipart"][0]["apply"][0]["weight"], 2);
+    assert_eq!(mp_val["multipart"][0]["apply"][0]["weight"], "2");
 
     let font_val: serde_json::Value = serde_json::from_str(&font.to_string()).unwrap();
     assert_eq!(font_val["providers"][0]["file"], "_:a.png");
@@ -512,7 +533,7 @@ fn test_blockstate_item_font_lang_sounds_and_asset_paths() {
     let sounds = defs_val["sfx.hit"]["sounds"].as_array().unwrap();
     assert_eq!(sounds[0], "_:s1");
     assert_eq!(sounds[1]["name"], "_:s2");
-    assert_eq!(sounds[1]["weight"], 2);
+    assert_eq!(sounds[1]["weight"], "2");
     assert_eq!(sounds[2]["type"], "event");
     assert_eq!(sounds[2]["name"], "custom:sfx.other");
 

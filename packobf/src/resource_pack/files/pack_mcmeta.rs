@@ -1,4 +1,3 @@
-use crate::utils::clean_json_numbers;
 use serde::{Deserialize, Serialize};
 
 /**
@@ -64,7 +63,9 @@ pub enum FormatRange {
 impl std::fmt::Display for PackMcmeta {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let mut val = serde_json::to_value(self).map_err(|_| std::fmt::Error)?;
-        clean_json_numbers(&mut val);
+
+        // Using vanilla_mcdoc's implementation of clean_json_numbers, it is more tested and does not require a dependency.
+        vanilla_mcdoc_rs::clean_json_numbers(&mut val);
         write!(
             f,
             "{}",

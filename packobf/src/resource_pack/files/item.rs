@@ -1,7 +1,8 @@
-use crate::minecraft::json::item_definition::java_assets_item_definition_ItemDefinition;
+use crate::resource_pack::files::{format_mcdoc_asset, parse_mcdoc_object};
 use crate::resource_pack::identifier::Identifier;
-use crate::utils::{clean_json_numbers, deserialize_json};
+use vanilla_mcdoc_rs::AssetKind;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Item {
@@ -11,18 +12,12 @@ pub struct Item {
     pub identifier: Identifier,
 
     #[serde(flatten)]
-    pub json: java_assets_item_definition_ItemDefinition,
+    pub json: Value,
 }
 
 impl std::fmt::Display for Item {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let mut val = serde_json::to_value(&self.json).map_err(|_| std::fmt::Error)?;
-        clean_json_numbers(&mut val);
-        write!(
-            f,
-            "{}",
-            serde_json::to_string(&val).map_err(|_| std::fmt::Error)?
-        )
+        format_mcdoc_asset(AssetKind::Item, &self.json, f)
     }
 }
 
@@ -31,8 +26,8 @@ impl Item {
         overlay: impl Into<String>,
         identifier: Identifier,
         json: &str,
-    ) -> Result<Self, serde_json::Error> {
-        let json = deserialize_json(json)?;
+    ) -> Result<Self, vanilla_mcdoc_rs::Error> {
+        let json = parse_mcdoc_object(AssetKind::Item, json)?;
 
         Ok(Self {
             overlay: overlay.into(),
@@ -43,7 +38,7 @@ impl Item {
 
     pub fn path(&self) -> String {
         let prefix = match self.overlay.as_str() {
-            "" => "".to_string(),
+            "" => String::new(),
             x => format!("{x}/"),
         };
         format!(

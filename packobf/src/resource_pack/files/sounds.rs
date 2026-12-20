@@ -1,6 +1,7 @@
-use crate::minecraft::json::sounds::java_assets_sounds_Sounds;
-use crate::utils::{clean_json_numbers, deserialize_json};
+use crate::resource_pack::files::{format_mcdoc_asset, parse_mcdoc_object};
+use vanilla_mcdoc_rs::AssetKind;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct SoundDefinitions {
@@ -10,18 +11,12 @@ pub struct SoundDefinitions {
     pub namespace: String,
 
     #[serde(flatten)]
-    pub json: java_assets_sounds_Sounds,
+    pub json: Value,
 }
 
 impl std::fmt::Display for SoundDefinitions {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let mut val = serde_json::to_value(&self.json).map_err(|_| std::fmt::Error)?;
-        clean_json_numbers(&mut val);
-        write!(
-            f,
-            "{}",
-            serde_json::to_string(&val).map_err(|_| std::fmt::Error)?
-        )
+        format_mcdoc_asset(AssetKind::Sounds, &self.json, f)
     }
 }
 
@@ -30,8 +25,8 @@ impl SoundDefinitions {
         overlay: impl Into<String>,
         namespace: impl Into<String>,
         json: &str,
-    ) -> Result<Self, serde_json::Error> {
-        let json = deserialize_json(json)?;
+    ) -> Result<Self, vanilla_mcdoc_rs::Error> {
+        let json = parse_mcdoc_object(AssetKind::Sounds, json)?;
 
         Ok(Self {
             overlay: overlay.into(),
@@ -42,7 +37,7 @@ impl SoundDefinitions {
 
     pub fn path(&self) -> String {
         let prefix = match self.overlay.as_str() {
-            "" => "".to_string(),
+            "" => String::new(),
             x => format!("{x}/"),
         };
         format!("{}assets/{}/sounds.json", prefix, self.namespace)

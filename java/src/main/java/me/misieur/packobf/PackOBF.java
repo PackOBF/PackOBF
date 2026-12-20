@@ -59,6 +59,8 @@ public class PackOBF {
                         options.renameFiles(),
                         options.blockUnzipping(),
                         options.corruptPngFiles(),
+                        options.rawJson(),
+                        options.keepUnknownFields(),
                         options.numThreads().orElse(0),
                         options.targetVersion().map(MinecraftVersion::id).orElse(0)
                 ),

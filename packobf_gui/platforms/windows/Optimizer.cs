@@ -56,6 +56,8 @@ internal sealed class Optimizer : IDisposable
         public byte RenameFiles;
         public byte BlockUnzipping;
         public byte CorruptPngFiles;
+        public byte RawJson;
+        public byte KeepUnknownFields;
         public uint WorkerThreads;
     }
 

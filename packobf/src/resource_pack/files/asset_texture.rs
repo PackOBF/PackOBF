@@ -47,7 +47,7 @@ impl AssetTexture {
         let mappings = get_mappings();
         let mapped = mappings.texture_mappings.asset_identifier(identifier);
         let prefix = match overlay {
-            "" => "".to_string(),
+            "" => String::new(),
             x => format!("{x}/"),
         };
         format!(

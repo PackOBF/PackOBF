@@ -64,13 +64,15 @@ public sealed partial class MainWindow : Window
         Rename.IsOn = defaults.RenameFiles != 0;
         BlockUnzipping.IsOn = defaults.BlockUnzipping != 0;
         CorruptPng.IsOn = defaults.CorruptPngFiles != 0;
+        RawJson.IsOn = defaults.RawJson != 0;
+        KeepUnknownFields.IsOn = defaults.KeepUnknownFields != 0;
         Threads.Value = defaults.WorkerThreads;
 
         InputPath.TextChanged += (_, _) => InvalidateResult();
         CachePath.TextChanged += (_, _) => InvalidateResult();
         foreach (var choice in new[] { Compression, Shader, Sound, Version })
             choice.SelectionChanged += (_, _) => InvalidateResult();
-        foreach (var toggle in new[] { Rename, BlockUnzipping, CorruptPng })
+        foreach (var toggle in new[] { Rename, BlockUnzipping, CorruptPng, RawJson, KeepUnknownFields })
             toggle.Toggled += (_, _) => InvalidateResult();
         Threads.ValueChanged += (_, _) => InvalidateResult();
 
@@ -116,6 +118,8 @@ public sealed partial class MainWindow : Window
             RenameFiles = Convert.ToByte(Rename.IsOn),
             BlockUnzipping = Convert.ToByte(BlockUnzipping.IsOn),
             CorruptPngFiles = Convert.ToByte(CorruptPng.IsOn),
+            RawJson = Convert.ToByte(RawJson.IsOn),
+            KeepUnknownFields = Convert.ToByte(KeepUnknownFields.IsOn),
             WorkerThreads = double.IsNaN(Threads.Value) ? 0 : (uint)Math.Round(Threads.Value),
         };
 

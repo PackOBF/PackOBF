@@ -1,6 +1,7 @@
 use crate::resource_pack::files::asset_texture::AssetTexture;
 use crate::resource_pack::files::atlas::Atlas;
 use crate::resource_pack::files::blockstate::Blockstate;
+use crate::resource_pack::files::equipment::Equipment;
 use crate::resource_pack::files::font::Font;
 use crate::resource_pack::files::item::Item;
 use crate::resource_pack::files::json::Json;
@@ -28,6 +29,7 @@ pub enum Asset {
     Shader(Shader),
     UnknownFile(UnknownFile),
     Blockstate(Blockstate),
+    Equipment(Equipment),
     Font(Font),
     Item(Item),
     Sound(Sound),

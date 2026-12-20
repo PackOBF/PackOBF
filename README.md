@@ -50,7 +50,7 @@ malformed media.
 
 | Area           | What PackOBF does                                                                                                                                                                                                                                             |
 |----------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| JSON files     | Parses `items`, `models`, `blockstates`, `fonts`, `sound_definitions`, and `atlases` using Minecraft's schema; strips unknown fields, default values, and whitespace. All other JSON files are minified.                                                      |
+| JSON files     | Parses `items`, `models`, `blockstates`, `fonts`, `equipment`, `sound_definitions`, and `atlases` using Minecraft's schema; strips unknown fields, default values, and whitespace (all other JSON files are minified). Optional `--keep-unknown-fields` preserves custom/modded fields, and `--raw-json` skips typed parsing to only minify JSON files. |
 | PNG textures   | Losslessly optimizes PNGs with [PackOBF/oxipng](https://github.com/PackOBF/oxipng). Optional `--corrupt-png-files` removes four extra bytes per PNG so most image editors reject them while Minecraft still loads them.                                       |
 | OGG sounds     | Re-encodes `.ogg` audio to mono using `libvorbis` VBR, either with duration-based `dynamic` quality or a fixed quality from `-1` to `10`. Unreadable sounds are logged and kept as-is.                                                                        |
 | Shaders        | Minifies and obfuscates core and post shaders with [MC-GLSL](https://github.com/PackOBF/MC-GLSL) (`minify`, `conservative`, `balanced`, `aggressive`).                                                                                                        |
@@ -124,6 +124,8 @@ Options:
   -C, --corrupt-png-files
   -n, --num-threads <NUM_THREADS>
   -t, --target-version <TARGET_VERSION>          [possible values: v1-21-1, v1-21-2, v1-21-4, v1-21-5, v1-21-6, v1-21-7, v1-21-9, v1-21-11, v26-1, v26-2, v26-3]
+  -R, --raw-json
+  -k, --keep-unknown-fields
   -h, --help                                     Print help (see more with '--help')
   -V, --version                                  Print version
 ```
@@ -203,9 +205,9 @@ For the desktop app, see [packobf_gui/README.md](packobf_gui/README.md).
 ### AI usage
 
 Most of the code in the `packobf` Rust crate was written by hand, however some optional parts of PackOBF were written
-using LLMs: the GUI, the MC-GLSL library used to minify/parse/validate/obfuscate Minecraft shaders, and development
-tools that are never published (`mcdoc2rust`, `mc-test-resource-pack`). If you don't want to use code that could be
-considered as "AI Slop", use the CLI version without the `shader_compression` option.
+using LLMs: the GUI, the MC-GLSL library used to minify/parse/validate/obfuscate Minecraft shaders, the vanilla-mcdoc-rs library used to parse JSON assets, and development
+tools that are never published (`mc-test-resource-pack`). If you don't want to use code that could be
+considered as "AI Slop", use the CLI version with the `raw_json` option and without `shader_compression`.
 
 <div align="center">
 <br>
