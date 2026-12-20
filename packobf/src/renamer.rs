@@ -13,13 +13,13 @@ use tokio::sync::mpsc::UnboundedSender;
 // Source is the folder where the assets are located, and Prefix is the prefix that will be added to
 // the identifier. Source and Prefix are intentionally different to confuse people trying to extract
 // resources from the pack.
-const BLOCKS_SOURCE: &str = ".";
-const BLOCKS_SOURCE_PATH: &str = "./";
+const BLOCKS_SOURCE: &str = "-";
+const BLOCKS_SOURCE_PATH: &str = "-/";
 const BLOCKS_PREFIX: &str = "_/";
 
 const ITEMS_SOURCE: &str = "_";
 const ITEMS_SOURCE_PATH: &str = "_/";
-const ITEMS_PREFIX: &str = "./";
+const ITEMS_PREFIX: &str = "-/";
 
 macro_rules! generate_mappings {
     ($asset:path, $category:expr, $pack:expr, $id_counter:expr, $mapping:expr, $is_in_vanilla:expr) => {
