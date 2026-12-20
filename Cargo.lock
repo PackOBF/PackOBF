@@ -2091,6 +2091,7 @@ checksum = "06abde3611657adf66d383f00b093d7faecc7fa57071cce2578660c9f1010821"
 [[package]]
 name = "vanilla-mcdoc-rs"
 version = "0.1.0"
+source = "git+https://github.com/PackOBF/vanilla-mcdoc-rs#0381f28b22a71f401201e1c635a195337114df09"
 dependencies = [
  "regex",
  "serde",

@@ -13,9 +13,7 @@ oxipng = { version = "10.2.1" }
 dashmap = { version = "6.2", features = ["rayon"] }
 tokio = { version = "1.54", features = ["sync", "macros", "io-util", "rt", "time"] }
 mcglsl = { git = "https://github.com/PackOBF/MC-GLSL" }
-# TODO
-# Local path to vanilla-mcdoc-rs; switch to `git = "https://github.com/PackOBF/vanilla-mcdoc-rs"` once published.
-vanilla-mcdoc-rs = { path = "../../vanilla-mcdoc-rs", features = ["arbitrary_precision"] }
+vanilla-mcdoc-rs = { git = "https://github.com/PackOBF/vanilla-mcdoc-rs", features = ["arbitrary_precision"] }
 byteorder = "1.5"
 sha2 = "0.11"
 rayon = "1.12"
