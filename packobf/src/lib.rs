@@ -88,7 +88,7 @@ pub fn process_zip(
         if let Some(mcmeta) = &mut pack.pack_mcmeta {
             mcmeta.overlays = None;
         }
-        if !options.raw_json && target_version.to_mc_version() < vanilla_mcdoc_rs::McVersion::new(&[1, 21, 4]) {
+        if target_version.to_mc_version() < vanilla_mcdoc_rs::McVersion::new(&[1, 21, 4]) {
             pack.assets.retain(|asset| !matches!(asset, Asset::Item(_)));
         }
     }

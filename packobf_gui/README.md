@@ -56,7 +56,7 @@ For ARM64, use `-p:Platform=ARM64` and the `win-arm64` output. MSBuild invokes C
 
 ## Desktop workflow
 
-Choose a ZIP or enter its path. To reuse an optimization cache, import a BIN file or choose where to create one. The cache is written by the optimizer. **Advanced options** exposes the worker count, where zero lets PackOBF choose.
+ Choose a ZIP or enter its path. To reuse an optimization cache, import a BIN file or choose where to create one. The cache is written by the optimizer. **Advanced options** exposes raw JSON mode, keeping unknown fields, and the worker count (where zero lets PackOBF choose).
 
 **Optimize** starts a background job. **Show logs** exposes severity filters and **Copy** copies the full log. After a successful run, dismiss the size and timing summary and use **Save file** to write the optimized ZIP.
 

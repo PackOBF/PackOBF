@@ -23,6 +23,8 @@ struct OptimizationTest {
         try expect(model.status == "Idle" && !model.canSave, "The application should start idle")
         try expect(model.settings.compression == 1, "Use the backend’s default compression")
         try expect(model.settings.rename_files == 1, "Use the backend’s default renaming option")
+        try expect(model.settings.raw_json == 0, "Use the backend’s default raw JSON option")
+        try expect(model.settings.keep_unknown_fields == 0, "Use the backend’s default keep unknown fields option")
         model.input = input.path
         model.cache = cache.path
         model.settings.worker_threads = 1
@@ -47,6 +49,8 @@ struct OptimizationTest {
         try expect(model.canSave, "Keep output available after a failed save")
 
         model.settings.rename_files = 0
+        model.settings.raw_json = 1
+        model.settings.keep_unknown_fields = 1
         try expect(!model.canSave && model.status == "Idle", "Invalidate output when options change")
         try await optimize(model)
         try expect(model.canSave && model.copyableLogs().contains("INFO: Cache loaded:"), "Reuse the cache")

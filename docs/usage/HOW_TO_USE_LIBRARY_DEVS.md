@@ -26,6 +26,7 @@ import me.misieur.packobf.PackOBF;
 import me.misieur.packobf.options.Compression;
 import me.misieur.packobf.options.Options;
 import me.misieur.packobf.options.ShaderCompression;
+import me.misieur.packobf.options.SoundQuality;
 import me.misieur.packobf.progress.*;
 
 import java.io.IOException;
@@ -40,11 +41,14 @@ import java.util.Optional;
                 new Options( // Configure PackOBF
                         Compression.NORMAL,
                         ShaderCompression.NONE,
-                        true,
-                        true,
-                        true,
-                        Optional.empty(),
-                        Optional.empty()
+                        SoundQuality.DYNAMIC,
+                        true,  // renameFiles
+                        true,  // blockUnzipping
+                        true,  // corruptPngFiles
+                        false, // rawJson
+                        false, // keepUnknownFields
+                        Optional.empty(), // numThreads
+                        Optional.empty()  // targetVersion
                 ),
                 (level, message) -> System.out.println(level.name().toUpperCase(Locale.ROOT) + ": " + message), // Message logger
                 progress -> { // Progress logger (can be used in bossbar, for example)

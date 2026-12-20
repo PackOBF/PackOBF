@@ -204,19 +204,45 @@
 
                 <Expander Header="Advanced options" HorizontalAlignment="Stretch"
                           HorizontalContentAlignment="Stretch" Padding="0">
-                    <Grid Style="{StaticResource SettingsRow}">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Style="{StaticResource RowLabel}">
-                            <TextBlock Text="Worker threads" TextWrapping="Wrap" />
-                            <TextBlock Text="Zero for automatic" Style="{StaticResource Description}" />
-                        </StackPanel>
-                        <NumberBox x:Name="Threads" Grid.Column="1" Width="106" VerticalAlignment="Center"
-                                   Minimum="0" Maximum="256" SmallChange="1" SpinButtonPlacementMode="Compact"
-                                   AutomationProperties.Name="Worker threads" />
-                    </Grid>
+                    <StackPanel Spacing="4">
+                        <Grid Style="{StaticResource SettingsRow}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowLabel}">
+                                <TextBlock Text="Raw JSON mode" TextWrapping="Wrap" />
+                                <TextBlock Text="Skip typed JSON parsing and only minify JSON files (disables file renaming)." Style="{StaticResource Description}" />
+                            </StackPanel>
+                            <ToggleSwitch x:Name="RawJson" Grid.Column="1" VerticalAlignment="Center"
+                                          MinWidth="0" OnContent="" OffContent="" AutomationProperties.Name="Raw JSON mode" />
+                        </Grid>
+                        <Grid Style="{StaticResource SettingsRow}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowLabel}">
+                                <TextBlock Text="Keep unknown fields" TextWrapping="Wrap" />
+                                <TextBlock Text="Preserve custom or modded JSON fields not defined by vanilla Minecraft." Style="{StaticResource Description}" />
+                            </StackPanel>
+                            <ToggleSwitch x:Name="KeepUnknownFields" Grid.Column="1" VerticalAlignment="Center"
+                                          MinWidth="0" OnContent="" OffContent="" AutomationProperties.Name="Keep unknown fields" />
+                        </Grid>
+                        <Grid Style="{StaticResource SettingsRow}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Style="{StaticResource RowLabel}">
+                                <TextBlock Text="Worker threads" TextWrapping="Wrap" />
+                                <TextBlock Text="Zero for automatic" Style="{StaticResource Description}" />
+                            </StackPanel>
+                            <NumberBox x:Name="Threads" Grid.Column="1" Width="106" VerticalAlignment="Center"
+                                       Minimum="0" Maximum="256" SmallChange="1" SpinButtonPlacementMode="Compact"
+                                       AutomationProperties.Name="Worker threads" />
+                        </Grid>
+                    </StackPanel>
                 </Expander>
 
                 <StackPanel Spacing="6">
