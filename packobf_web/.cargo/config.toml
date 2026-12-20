@@ -11,4 +11,4 @@ rustflags = [
 ]
 
 [unstable]
-build-std = ["panic_unwind", "std"]
+build-std = ["panic_abort", "std"]
