@@ -98,7 +98,7 @@ impl Texture {
             }
             Err(e) => {
                 let _ = logger.send(LogMessage {
-                    level: LogLevel::Info,
+                    level: LogLevel::Error,
                     message: format!(
                         "Could not optimize image '{}'. Skipping optimization. Error: {}",
                         path, e
