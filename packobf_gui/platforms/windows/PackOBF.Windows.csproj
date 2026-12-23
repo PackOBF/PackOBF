@@ -19,7 +19,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <GuiDirectory>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\..\..'))</GuiDirectory>
-    <CargoTargetDir>$(GuiDirectory)\target</CargoTargetDir>
+    <CargoTargetDir Condition="'$(CargoTargetDir)' == ''">$(GuiDirectory)\target</CargoTargetDir>
     <RustTarget Condition="'$(Platform)' == 'x64'">x86_64-pc-windows-msvc</RustTarget>
     <RustTarget Condition="'$(Platform)' == 'ARM64'">aarch64-pc-windows-msvc</RustTarget>
     <CargoProfile Condition="'$(Configuration)' == 'Release'">release</CargoProfile>

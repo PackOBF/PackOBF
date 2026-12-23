@@ -13,6 +13,10 @@ on:
     types: [ published ]
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'release' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'release' }}
+
 jobs:
   license:
     name: Generate License
@@ -74,6 +78,7 @@ jobs:
           # Linux x64 GNU
           - os: ubuntu-22.04
             target: x86_64-unknown-linux-gnu
+            arch: x86_64
             artifact: linux-x86_64
             cli: packobf_cli
             java-lib: librust.so
@@ -81,6 +86,7 @@ jobs:
           # Linux x64 MUSL
           - os: ubuntu-latest
             target: x86_64-unknown-linux-musl
+            arch: x86_64
             artifact: linux-x86_64-musl
             cli: packobf_cli
             java-lib: librust.so
@@ -88,37 +94,10 @@ jobs:
           # Linux ARM64
           - os: ubuntu-22.04
             target: aarch64-unknown-linux-gnu
+            arch: aarch64
             artifact: linux-aarch64
             cli: packobf_cli
             java-lib: librust.so
-
-          # macOS Intel
-          - os: macos-latest
-            target: x86_64-apple-darwin
-            artifact: macos-x86_64
-            cli: packobf_cli
-            java-lib: librust.dylib
-
-          # macOS Apple Silicon
-          - os: macos-latest
-            target: aarch64-apple-darwin
-            artifact: macos-aarch64
-            cli: packobf_cli
-            java-lib: librust.dylib
-
-          # Windows x64
-          - os: windows-latest
-            target: x86_64-pc-windows-msvc
-            artifact: windows-x86_64
-            cli: packobf_cli.exe
-            java-lib: rust.dll
-
-          # Windows ARM64
-          - os: windows-latest
-            target: aarch64-pc-windows-msvc
-            artifact: windows-aarch64
-            cli: packobf_cli.exe
-            java-lib: rust.dll
     steps:
       - name: Checkout sources
         uses: actions/checkout@v4
@@ -142,15 +121,39 @@ jobs:
 
       - name: Build
         if: matrix.target != 'aarch64-unknown-linux-gnu' && matrix.target != 'x86_64-unknown-linux-musl'
-        run: cargo build --release --target ${{ matrix.target }} -p packobf_cli -p rust
+        run: cargo build --locked --release --target ${{ matrix.target }} -p packobf_cli -p rust
 
       - name: Build (linux-aarch64)
         if: matrix.target == 'aarch64-unknown-linux-gnu'
-        run: cross build --release --target ${{ matrix.target }} -p packobf_cli -p rust
+        run: cross build --locked --release --target ${{ matrix.target }} -p packobf_cli -p rust
 
       - name: Build (linux-x86_64-musl)
         if: matrix.target == 'x86_64-unknown-linux-musl'
-        run: cross build --release --target ${{ matrix.target }} -p packobf_cli
+        run: cross build --locked --release --target ${{ matrix.target }} -p packobf_cli
+
+      - name: Verify binary architectures
+        run: |
+          verify_elf_arch() {
+            local binary="$1"
+            local expected="$2"
+            local machine actual
+            machine="$(readelf -h "$binary" | sed -n 's/^[[:space:]]*Machine:[[:space:]]*//p')"
+            case "$machine" in
+              "Advanced Micro Devices X86-64") actual=x86_64 ;;
+              "AArch64") actual=aarch64 ;;
+              *) actual="$machine" ;;
+            esac
+            if [[ "$actual" != "$expected" ]]; then
+              echo "Architecture mismatch for $binary: expected $expected, got $actual" >&2
+              return 1
+            fi
+            echo "Verified $binary ($actual)"
+          }
+
+          verify_elf_arch "target/${{ matrix.target }}/release/${{ matrix.cli }}" "${{ matrix.arch }}"
+          if [[ "${{ matrix.target }}" != "x86_64-unknown-linux-musl" ]]; then
+            verify_elf_arch "target/${{ matrix.target }}/release/${{ matrix.java-lib }}" "${{ matrix.arch }}"
+          fi
 
       - name: Download LICENSE.md
         uses: actions/download-artifact@v4
@@ -169,6 +172,7 @@ jobs:
         with:
           name: cli-${{ matrix.artifact }}
           path: dist/*
+          if-no-files-found: error
 
       - name: Prepare Java Native Library
         if: matrix.target != 'x86_64-unknown-linux-musl'
@@ -183,28 +187,282 @@ jobs:
         with:
           name: java-lib-${{ matrix.artifact }}
           path: dist/*
+          if-no-files-found: error
 
-  buildGui:
-    name: Build GUI (${{ matrix.artifact }})
-    runs-on: ${{ matrix.os }}
+  buildMacOS:
+    name: Build (macOS)
+    runs-on: macos-26-intel
     needs: license
     defaults:
       run:
         shell: bash
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-24.04
-            artifact: linux-x86_64
-          - os: macos-26-intel
-            artifact: macos-x86_64
-            mac-arch: x86_64
-          - os: macos-26
-            artifact: macos-aarch64
-            mac-arch: arm64
-          - os: windows-2025
-            artifact: windows-x86_64
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+          targets: x86_64-apple-darwin,aarch64-apple-darwin
+
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          prefix-key: "v1-rust-macos-26-intel"
+
+      - name: Download LICENSE.md
+        uses: actions/download-artifact@v4
+        with:
+          name: generated-license
+
+      - name: Build CLI, Java native libraries, and SwiftUI GUI
+        run: |
+          for entry in \
+            "x86_64-apple-darwin:x86_64" \
+            "aarch64-apple-darwin:arm64"; do
+            IFS=: read -r rust_target mac_arch <<< "$entry"
+
+            cargo build --locked --release --target "$rust_target" -p packobf_cli -p rust
+            CARGO_TARGET_DIR="$PWD/target" bash packobf_gui/platforms/macos/build.sh release "$mac_arch"
+          done
+
+      - name: Verify binary architectures
+        run: |
+          verify_arch() {
+            local binary="$1"
+            local expected="$2"
+            local actual
+            actual="$(lipo -archs "$binary")"
+            if [[ "$actual" != "$expected" ]]; then
+              echo "Architecture mismatch for $binary: expected $expected, got $actual" >&2
+              exit 1
+            fi
+            echo "Verified $binary ($actual)"
+          }
+
+          for entry in \
+            "x86_64-apple-darwin:x86_64" \
+            "aarch64-apple-darwin:arm64"; do
+            IFS=: read -r rust_target mac_arch <<< "$entry"
+
+            verify_arch "target/$rust_target/release/packobf_cli" "$mac_arch"
+            verify_arch "target/$rust_target/release/librust.dylib" "$mac_arch"
+            verify_arch "packobf_gui/target/macos/$mac_arch/release/PackOBF.app/Contents/MacOS/PackOBF" "$mac_arch"
+            verify_arch "packobf_gui/target/macos/$mac_arch/release/PackOBF.app/Contents/Frameworks/libpackobf_gui.dylib" "$mac_arch"
+          done
+
+      - name: Prepare artifacts
+        # Always make sure files that are published contain the license files
+        run: |
+          rm -rf dist dmg
+          for entry in \
+            "x86_64-apple-darwin:x86_64:macos-x86_64" \
+            "aarch64-apple-darwin:arm64:macos-aarch64"; do
+            IFS=: read -r rust_target mac_arch artifact <<< "$entry"
+
+            mkdir -p "dist/cli-$artifact" "dist/java-lib-$artifact" "dist/gui-$artifact" "dmg/$artifact"
+
+            cp "target/$rust_target/release/packobf_cli" "dist/cli-$artifact/"
+            cp LICENSE.md "dist/cli-$artifact/"
+
+            cp "target/$rust_target/release/librust.dylib" "dist/java-lib-$artifact/"
+            cp LICENSE.md "dist/java-lib-$artifact/"
+
+            ditto "packobf_gui/target/macos/$mac_arch/release/PackOBF.app" "dmg/$artifact/PackOBF.app"
+            cp LICENSE.md "dmg/$artifact/"
+            hdiutil create -volname PackOBF -srcfolder "dmg/$artifact" -format UDZO \
+              "dist/gui-$artifact/packobf-gui-$artifact.dmg"
+          done
+
+      - name: Upload CLI Executable (macos-x86_64)
+        uses: actions/upload-artifact@v4
+        with:
+          name: cli-macos-x86_64
+          path: dist/cli-macos-x86_64/*
+          if-no-files-found: error
+
+      - name: Upload Java Native Library (macos-x86_64)
+        uses: actions/upload-artifact@v4
+        with:
+          name: java-lib-macos-x86_64
+          path: dist/java-lib-macos-x86_64/*
+          if-no-files-found: error
+
+      - name: Upload GUI (macos-x86_64)
+        uses: actions/upload-artifact@v4
+        with:
+          name: gui-macos-x86_64
+          path: dist/gui-macos-x86_64/
+          if-no-files-found: error
+
+      - name: Upload CLI Executable (macos-aarch64)
+        uses: actions/upload-artifact@v4
+        with:
+          name: cli-macos-aarch64
+          path: dist/cli-macos-aarch64/*
+          if-no-files-found: error
+
+      - name: Upload Java Native Library (macos-aarch64)
+        uses: actions/upload-artifact@v4
+        with:
+          name: java-lib-macos-aarch64
+          path: dist/java-lib-macos-aarch64/*
+          if-no-files-found: error
+
+      - name: Upload GUI (macos-aarch64)
+        uses: actions/upload-artifact@v4
+        with:
+          name: gui-macos-aarch64
+          path: dist/gui-macos-aarch64/
+          if-no-files-found: error
+
+  buildWindows:
+    name: Build (Windows)
+    runs-on: windows-2025
+    needs: license
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout sources
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+          targets: x86_64-pc-windows-msvc,aarch64-pc-windows-msvc
+
+      - name: Rust Cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          prefix-key: "v1-rust-windows-2025"
+
+      - name: Install .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Download LICENSE.md
+        uses: actions/download-artifact@v4
+        with:
+          name: generated-license
+
+      - name: Build CLI, Java native libraries, and WinUI GUI
+        run: |
+          for rust_target in \
+            x86_64-pc-windows-msvc \
+            aarch64-pc-windows-msvc; do
+            cargo build --locked --release --target "$rust_target" -p packobf_cli -p rust
+          done
+
+          rm -rf dist/gui-windows-x86_64
+          dotnet publish packobf_gui/platforms/windows/PackOBF.Windows.csproj \
+            -c Release -p:Platform=x64 -o dist/gui-windows-x86_64 \
+            -p:CargoTargetDir="${GITHUB_WORKSPACE}\\target" \
+            -p:EnableMsixTooling=true \
+            -p:IncludeAllContentForSelfExtract=true \
+            -p:PublishSingleFile=true \
+            -p:DebugType=embedded
+          test -f dist/gui-windows-x86_64/PackOBF.exe
+
+      - name: Verify binary architectures
+        run: |
+          verify_pe_arch() {
+            local binary="$1"
+            local expected="$2"
+            local pe_offset sig machine actual
+            pe_offset="$(od -An -tu4 -j60 -N4 "$binary" | tr -d '[:space:]')"
+            sig="$(od -An -tx4 -j"$pe_offset" -N4 "$binary" | tr -d '[:space:]')"
+            if [[ "$sig" != "00004550" ]]; then
+              echo "Not a valid PE binary: $binary (sig=$sig)" >&2
+              return 1
+            fi
+            machine="$(od -An -tx2 -j$((pe_offset + 4)) -N2 "$binary" | tr -d '[:space:]')"
+            case "$machine" in
+              8664) actual=x86_64 ;;
+              aa64) actual=aarch64 ;;
+              *) actual="unknown(0x$machine)" ;;
+            esac
+            if [[ "$actual" != "$expected" ]]; then
+              echo "Architecture mismatch for $binary: expected $expected, got $actual" >&2
+              return 1
+            fi
+            echo "Verified $binary ($actual)"
+          }
+
+          verify_pe_arch "target/x86_64-pc-windows-msvc/release/packobf_cli.exe" x86_64
+          verify_pe_arch "target/x86_64-pc-windows-msvc/release/rust.dll" x86_64
+          verify_pe_arch "target/x86_64-pc-windows-msvc/release/packobf_gui.dll" x86_64
+          verify_pe_arch "dist/gui-windows-x86_64/PackOBF.exe" x86_64
+          verify_pe_arch "target/aarch64-pc-windows-msvc/release/packobf_cli.exe" aarch64
+          verify_pe_arch "target/aarch64-pc-windows-msvc/release/rust.dll" aarch64
+
+      - name: Prepare artifacts
+        # Always make sure files that are published contain the license files
+        run: |
+          for entry in \
+            "x86_64-pc-windows-msvc:windows-x86_64" \
+            "aarch64-pc-windows-msvc:windows-aarch64"; do
+            IFS=: read -r rust_target artifact <<< "$entry"
+
+            rm -rf "dist/cli-$artifact" "dist/java-lib-$artifact"
+            mkdir -p "dist/cli-$artifact" "dist/java-lib-$artifact"
+
+            cp "target/$rust_target/release/packobf_cli.exe" "dist/cli-$artifact/"
+            cp LICENSE.md "dist/cli-$artifact/"
+
+            cp "target/$rust_target/release/rust.dll" "dist/java-lib-$artifact/"
+            cp LICENSE.md "dist/java-lib-$artifact/"
+          done
+
+          cp LICENSE.md dist/gui-windows-x86_64/
+
+      - name: Upload CLI Executable (windows-x86_64)
+        uses: actions/upload-artifact@v4
+        with:
+          name: cli-windows-x86_64
+          path: dist/cli-windows-x86_64/*
+          if-no-files-found: error
+
+      - name: Upload Java Native Library (windows-x86_64)
+        uses: actions/upload-artifact@v4
+        with:
+          name: java-lib-windows-x86_64
+          path: dist/java-lib-windows-x86_64/*
+          if-no-files-found: error
+
+      - name: Upload GUI (windows-x86_64)
+        uses: actions/upload-artifact@v4
+        with:
+          name: gui-windows-x86_64
+          path: dist/gui-windows-x86_64/
+          if-no-files-found: error
+
+      - name: Upload CLI Executable (windows-aarch64)
+        uses: actions/upload-artifact@v4
+        with:
+          name: cli-windows-aarch64
+          path: dist/cli-windows-aarch64/*
+          if-no-files-found: error
+
+      - name: Upload Java Native Library (windows-aarch64)
+        uses: actions/upload-artifact@v4
+        with:
+          name: java-lib-windows-aarch64
+          path: dist/java-lib-windows-aarch64/*
+          if-no-files-found: error
+
+  buildGui:
+    name: Build GUI (linux-x86_64)
+    runs-on: ubuntu-24.04
+    needs: license
+    defaults:
+      run:
+        shell: bash
     steps:
       - name: Checkout sources
         uses: actions/checkout@v4
@@ -215,11 +473,7 @@ jobs:
       - name: Rust Cache
         uses: Swatinem/rust-cache@v2
         with:
-          prefix-key: "v1-rust-gui-${{ matrix.os }}"
-          workspaces: |
-            .
-            . -> packobf_gui/target
-            . -> packobf_gui/target/macos-rust
+          prefix-key: "v1-rust-gui-ubuntu-24.04"
 
       - name: Download LICENSE.md
         uses: actions/download-artifact@v4
@@ -227,50 +481,26 @@ jobs:
           name: generated-license
 
       - name: Install GTK and libadwaita
-        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y libgtk-4-dev libadwaita-1-dev
 
       - name: Prepare GTK frontend
-        if: runner.os == 'Linux'
         run: |
           cargo build --locked --release -p packobf_gui
-          mkdir -p dist
+          machine="$(readelf -h target/release/packobf_gui | sed -n 's/^[[:space:]]*Machine:[[:space:]]*//p')"
+          if [[ "$machine" != "Advanced Micro Devices X86-64" ]]; then
+            echo "Architecture mismatch for target/release/packobf_gui: expected x86_64, got $machine" >&2
+            exit 1
+          fi
+          rm -rf dist && mkdir -p dist
           cp target/release/packobf_gui dist/
-          cp LICENSE.md dist/
-
-      - name: Package SwiftUI frontend
-        if: runner.os == 'macOS'
-        run: |
-          bash packobf_gui/platforms/macos/build.sh release
-          mkdir -p dist dmg
-          ditto "packobf_gui/target/macos/${{ matrix.mac-arch }}/release/PackOBF.app" dmg/PackOBF.app
-          cp LICENSE.md dmg/
-          hdiutil create -volname PackOBF -srcfolder dmg -format UDZO dist/packobf-gui-${{ matrix.artifact }}.dmg
-
-      - name: Install .NET
-        if: runner.os == 'Windows'
-        uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: '10.0.x'
-
-      - name: Package WinUI frontend
-        if: runner.os == 'Windows'
-        run: |
-          dotnet publish packobf_gui/platforms/windows/PackOBF.Windows.csproj \
-            -c Release -p:Platform=x64 -o dist \
-            -p:EnableMsixTooling=true \
-            -p:IncludeAllContentForSelfExtract=true \
-            -p:PublishSingleFile=true \
-            -p:DebugType=embedded
-          test -f dist/PackOBF.exe
           cp LICENSE.md dist/
 
       - name: Upload GUI
         uses: actions/upload-artifact@v4
         with:
-          name: gui-${{ matrix.artifact }}
+          name: gui-linux-x86_64
           path: dist/
           if-no-files-found: error
 
@@ -282,16 +512,13 @@ jobs:
       - name: Checkout sources
         uses: actions/checkout@v4
 
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          toolchain: stable
-          targets: ${{ matrix.target }}
+      - name: Install Rust toolchain
+        run: (cd packobf_web && rustc -vV)
 
       - name: Rust Cache
         uses: Swatinem/rust-cache@v2
         with:
-          prefix-key: "v1-rust-${{ matrix.os }}-${{ matrix.target }}"
+          prefix-key: "v1-rust-web-${{ hashFiles('packobf_web/rust-toolchain.toml') }}"
 
       - name: Install wasm-pack
         uses: taiki-e/install-action@v2
@@ -308,7 +535,7 @@ jobs:
         with:
           name: generated-license
 
-      - name: Prepare CLI Executable
+      - name: Prepare JavaScript Package
         # Always make sure files that are published contain the license files
         run: |
           rm -rf dist && mkdir -p dist
@@ -320,11 +547,12 @@ jobs:
         with:
           name: JavaScript Package
           path: dist/*
+          if-no-files-found: error
 
   buildJava:
     name: Build Java Library
     runs-on: ubuntu-latest
-    needs: build
+    needs: [ build, buildMacOS, buildWindows ]
     steps:
       - name: Checkout sources
         uses: actions/checkout@v4
@@ -393,7 +621,7 @@ jobs:
 
   uploadReleaseAssets:
     if: github.event_name == 'release'
-    needs: [ build, buildGui, buildWeb, buildJava ]
+    needs: [ build, buildMacOS, buildWindows, buildGui, buildWeb, buildJava ]
     runs-on: ubuntu-latest
     permissions:
       contents: write
