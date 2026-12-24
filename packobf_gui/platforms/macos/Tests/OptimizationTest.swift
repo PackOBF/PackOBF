@@ -48,6 +48,7 @@ struct OptimizationTest {
         try expect(model.message?.title == "Couldn’t save resource pack", "Report save errors")
         try expect(model.canSave, "Keep output available after a failed save")
 
+        model.settings.compression = 2
         model.settings.rename_files = 0
         model.settings.raw_json = 1
         model.settings.keep_unknown_fields = 1

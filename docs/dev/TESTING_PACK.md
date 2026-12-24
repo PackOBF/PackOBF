@@ -56,6 +56,7 @@ If `tools/generated_packs/` does not exist yet, the runner automatically invokes
 | `rename` | `-c fast -r` |
 | `best-fast` | `-c fast -r -b -C` |
 | `best` | `-p best` |
+| `ultra` | `-p ultra` |
 | `obf-shaders` | `-c fast -r -b -C -S balanced` |
 | `obf-shaders-aggressive` | `-c fast -r -b -C -S aggressive` |
 | `target` | `-c fast -r -b -C -S balanced -t <target-version>` |

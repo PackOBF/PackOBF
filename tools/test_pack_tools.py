@@ -137,7 +137,7 @@ class RunnerTests(unittest.TestCase):
         self.assertEqual(runner.resolve_profile_args("target", "1.21.2", [])[-1], "v1-21-2")
 
     def test_preset_does_not_conflict_with_auto_threads(self):
-        for flags in (["-p", "best"], ["--preset=normal"], ["-pfast"], ["--num-threads=3"], ["-n4"], ["-c", "fast"]):
+        for flags in (["-p", "best"], ["-p", "ultra"], ["--preset=normal"], ["-pfast"], ["--num-threads=3"], ["-n4"], ["-c", "fast"]):
             with self.subTest(flags=flags), patch.object(runner.subprocess, "run") as run:
                 run.return_value = subprocess.CompletedProcess([], 0, "")
                 runner.run_packobf(Path("cli"), self.pack, self.work / "out.zip", flags, num_threads=2)

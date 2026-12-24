@@ -106,6 +106,8 @@
                                   MinWidth="110" AutomationProperties.Name="Compression">
                             <ComboBoxItem Content="Fast" />
                             <ComboBoxItem Content="Normal" />
+                            <ComboBoxItem Content="Best" />
+                            <ComboBoxItem Content="Ultra" />
                         </ComboBox>
                     </Grid>
                     <Grid Style="{StaticResource SettingsRow}">

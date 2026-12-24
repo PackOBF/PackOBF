@@ -549,8 +549,10 @@ fn test_texture_optimize_checksums_caching_and_invalid_fallback() {
     let (_, _, log_tx, mut log_rx) = test_channels();
 
     // Clean PNG: valid IDAT Adler-32 and trailing IEND CRC
+    let mut clean_opts = Options::fast();
+    clean_opts.corrupt_png_files = false;
     let clean_out = Texture::new(png.clone()).optimize(
-        &Options::fast(),
+        &clean_opts,
         &log_tx,
         &None,
         "assets/custom/textures/block/a.png",
@@ -599,21 +601,28 @@ fn test_texture_optimize_checksums_caching_and_invalid_fallback() {
     assert_eq!(corrupt_iend.stored_crc, None);
     assert!(drain_logs(&mut log_rx).is_empty());
 
-    // Cache hit & compatibility matrix (Normal satisfies Fast; corrupt flag mismatch misses)
+    // Cache hit & compatibility matrix (Best satisfies Normal & Fast; corrupt flag mismatch misses)
     let cache = Some(Cache {
         items: DashMap::new(),
     });
-    let first = Texture::new(png.clone()).optimize(&Options::normal(), &log_tx, &cache, "tex.png");
+    let first = Texture::new(png.clone()).optimize(&Options::best(), &log_tx, &cache, "tex.png");
     assert_eq!(cache.as_ref().unwrap().items.len(), 1);
-    let second = Texture::new(png.clone()).optimize(&Options::fast(), &log_tx, &cache, "tex.png");
+    let second = Texture::new(png.clone()).optimize(&Options::normal(), &log_tx, &cache, "tex.png");
     assert_eq!(first, second);
     assert!(
         drain_logs(&mut log_rx)
             .iter()
             .any(|l| l.message.contains("loaded from cache"))
     );
-    let third = Texture::new(png).optimize(&corrupt_opts, &log_tx, &cache, "tex.png");
-    assert_ne!(third, first);
+    let third = Texture::new(png.clone()).optimize(&Options::fast(), &log_tx, &cache, "tex.png");
+    assert_eq!(first, third);
+    assert!(
+        drain_logs(&mut log_rx)
+            .iter()
+            .any(|l| l.message.contains("loaded from cache"))
+    );
+    let fourth = Texture::new(png).optimize(&clean_opts, &log_tx, &cache, "tex.png");
+    assert_ne!(fourth, first);
     assert!(drain_logs(&mut log_rx).is_empty());
 
     // Invalid PNG bytes fall back cleanly
@@ -892,8 +901,10 @@ fn test_texture_optimize_clean_png_has_valid_chunk_crcs() {
     let png = make_png(8, 8, 9);
     let (_, _, log_tx, _log_rx) = test_channels();
 
+    let mut clean_opts = Options::fast();
+    clean_opts.corrupt_png_files = false;
     let clean_out = Texture::new(png).optimize(
-        &Options::fast(),
+        &clean_opts,
         &log_tx,
         &None,
         "assets/custom/textures/block/clean.png",

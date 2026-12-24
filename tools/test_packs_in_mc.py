@@ -59,6 +59,7 @@ PROFILES: dict[str, list[str]] = {
     "rename": ["-c", "fast", "-r"],
     "best-fast": ["-c", "fast", "-r", "-b", "-C"],
     "best": ["-p", "best"],
+    "ultra": ["-p", "ultra"],
     "obf-shaders": ["-c", "fast", "-r", "-b", "-C", "-S", "balanced"],
     "obf-shaders-aggressive": ["-c", "fast", "-r", "-b", "-C", "-S", "aggressive"],
     "target": ["-c", "fast", "-r", "-b", "-C", "-S", "balanced", "-t", "{target}"],

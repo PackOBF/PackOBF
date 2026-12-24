@@ -1331,6 +1331,7 @@ dependencies = [
  "vanilla-mcdoc-rs",
  "vorbis_rs",
  "zip",
+ "zopfli",
 ]
 
 [[package]]
@@ -2319,10 +2320,8 @@ checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
 [[package]]
 name = "zopfli"
 version = "0.8.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "aaf7fc5d30c28483d93805c4a5e12b05bbb52407fa67c5f8bd552374cd01fb11"
+source = "git+https://github.com/PackOBF/zopfli#5f835a9904905cca20448bfe23cec650faaa0e0e"
 dependencies = [
- "bumpalo",
  "crc32fast",
  "log",
  "simd-adler32",

@@ -57,7 +57,7 @@ struct PackView: View {
     private var settings: some View {
         Section("Optimization settings") {
             choice("Compression", detail: "Global compression level for the resource pack.",
-                   key: \.compression, options: Self.indexed(["Fast", "Normal"]))
+                   key: \.compression, options: Self.indexed(["Fast", "Normal", "Best", "Ultra"]))
             choice("Shader compression", detail: "Parses GLSL core shaders to minify and obfuscate them.",
                    key: \.shader_compression, options: Self.indexed(["None", "Minify", "Conservative", "Balanced", "Aggressive"]))
             choice("Sound quality", detail: "Re-encodes sound files using libvorbis with the requested quality.",

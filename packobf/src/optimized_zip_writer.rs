@@ -7,6 +7,7 @@ use dashmap::DashMap;
 use sha2::{Digest, Sha256};
 use std::io::{self, Error, Seek, Write};
 use std::sync::{Arc, Mutex};
+use crate::deflate::zopfli::zopfli_deflate;
 
 #[derive(Clone, Debug)]
 pub struct CachedFileData {
@@ -170,6 +171,38 @@ impl<W: Write + Seek> OptimizedZipWriter<W> {
                         *hash,
                         &*out,
                         Compression::Normal as u8,
+                        ItemType::Generic,
+                    );
+                }
+                out
+            }
+            Compression::Best => {
+                let mut out = zopfli_deflate(data, false)?;
+                let out_size = out.len();
+                if out_size > input_size {
+                    out = vec![];
+                }
+                if let Some(cache) = cache {
+                    cache.add_item_hash(
+                        *hash,
+                        &*out,
+                        Compression::Best as u8,
+                        ItemType::Generic,
+                    );
+                }
+                out
+            }
+            Compression::Ultra => {
+                let mut out = zopfli_deflate(data, true)?;
+                let out_size = out.len();
+                if out_size > input_size {
+                    out = vec![];
+                }
+                if let Some(cache) = cache {
+                    cache.add_item_hash(
+                        *hash,
+                        &*out,
+                        Compression::Ultra as u8,
                         ItemType::Generic,
                     );
                 }

@@ -16,6 +16,7 @@ resolver = "3"
 
 [patch.crates-io]
 oxipng = { git = "https://github.com/PackOBF/oxipng" }
+zopfli = { git = "https://github.com/PackOBF/zopfli" }
 
 [profile.release]
 opt-level = "z"
