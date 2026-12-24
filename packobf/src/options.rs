@@ -44,6 +44,7 @@ pub enum Preset {
     Fast,
     Normal,
     Best,
+    Ultra,
 }
 
 impl Options {
@@ -54,7 +55,7 @@ impl Options {
             sound_quality: SoundQuality::Dynamic,
             rename_files: false,
             block_unzipping: false,
-            corrupt_png_files: false,
+            corrupt_png_files: true,
             num_threads: None,
             target_version: None,
             raw_json: false,
@@ -69,7 +70,7 @@ impl Options {
             sound_quality: SoundQuality::Dynamic,
             rename_files: false,
             block_unzipping: false,
-            corrupt_png_files: false,
+            corrupt_png_files: true,
             num_threads: None,
             target_version: None,
             raw_json: false,
@@ -79,7 +80,22 @@ impl Options {
 
     pub const fn best() -> Self {
         Self {
-            compression: Compression::Normal,
+            compression: Compression::Best,
+            shader_compression: ShaderCompression::None,
+            sound_quality: SoundQuality::Dynamic,
+            rename_files: true,
+            block_unzipping: true,
+            corrupt_png_files: true,
+            num_threads: None,
+            target_version: None,
+            raw_json: false,
+            keep_unknown_fields: false,
+        }
+    }
+
+    pub const fn ultra() -> Self {
+        Self {
+            compression: Compression::Ultra,
             shader_compression: ShaderCompression::None,
             sound_quality: SoundQuality::Dynamic,
             rename_files: true,
@@ -97,6 +113,7 @@ impl Options {
             Preset::Fast => Self::fast(),
             Preset::Normal => Self::normal(),
             Preset::Best => Self::best(),
+            Preset::Ultra => Self::ultra(),
         }
     }
 }
@@ -106,13 +123,17 @@ impl Options {
 pub enum Compression {
     Fast = 0,
     Normal = 1,
+    Best = 2,
+    Ultra = 3,
 }
 
 impl Compression {
     pub const fn from_u8(value: u8) -> Self {
         match value {
-            0 => Self::Fast,
-            _ => Self::Normal,
+            1 => Self::Normal,
+            2 => Self::Best,
+            3 => Self::Ultra,
+            _ => Self::Fast,
         }
     }
 }

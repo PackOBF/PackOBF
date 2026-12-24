@@ -1,9 +1,10 @@
 use crate::cache::{Cache, ItemType};
 use crate::deflate::libdeflater::libdeflater_zlib;
+use crate::deflate::zopfli::zopfli_zlib;
 use crate::options::{Compression, Options};
-use crate::{profile_scope, LogLevel, LogMessage};
+use crate::{LogLevel, LogMessage, profile_scope};
 use once_cell::sync::Lazy;
-use oxipng::{indexset, optimize_from_memory, Deflater, FilterStrategy, PngError, StripChunks};
+use oxipng::{Deflater, FilterStrategy, PngError, StripChunks, indexset, optimize_from_memory};
 use sha2::{Digest, Sha256};
 use tokio::sync::mpsc::UnboundedSender;
 
@@ -56,15 +57,36 @@ impl Texture {
             Compression::Normal => Deflater::Custom(|input, disable_checksums| {
                 libdeflater_zlib(input, 12, !disable_checksums).map_err(|_| PngError::InvalidData)
             }),
+            Compression::Best => Deflater::Custom(|input, disable_checksums| {
+                zopfli_zlib(input, false, !disable_checksums).map_err(|_| PngError::InvalidData)
+            }),
+            Compression::Ultra => Deflater::Custom(|input, disable_checksums| {
+                zopfli_zlib(input, true, !disable_checksums).map_err(|_| PngError::InvalidData)
+            }),
         };
         oxipng_options.filters = match options.compression {
             Compression::Fast => indexset! {
                 FilterStrategy::NONE,
-                FilterStrategy::SUB,
-                FilterStrategy::Entropy,
-                FilterStrategy::Bigrams
+                FilterStrategy::Bigrams,
             },
             Compression::Normal => indexset! {
+                FilterStrategy::NONE,
+                FilterStrategy::SUB,
+                FilterStrategy::Entropy,
+                FilterStrategy::Bigrams,
+            },
+            Compression::Best => indexset! {
+                FilterStrategy::NONE,
+                FilterStrategy::SUB,
+                FilterStrategy::Entropy,
+                FilterStrategy::Bigrams,
+                FilterStrategy::BigEnt,
+                FilterStrategy::Brute {
+                    num_lines: 8,
+                    level: 1,
+                },
+            },
+            Compression::Ultra => indexset! {
                 FilterStrategy::NONE,
                 FilterStrategy::SUB,
                 FilterStrategy::UP,
@@ -78,7 +100,7 @@ impl Texture {
                     num_lines: 8,
                     level: 5,
                 },
-            }
+            },
         };
 
         match optimize_from_memory(&self.bytes, &oxipng_options) {
