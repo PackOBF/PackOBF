@@ -14,7 +14,7 @@ open packobf_gui/target/macos/"$(uname -m)"/debug/PackOBF.app
 bash packobf_gui/platforms/macos/build.sh test
 ```
 
-The test command builds the app, runs the shared Rust GUI tests, and exercises the Swift-to-Rust optimization, cache, log, and save workflow. To build an optimized app, run `bash packobf_gui/platforms/macos/build.sh release` and look for the bundle under `packobf_gui/target/macos/<arch>/release/`. The Rust library is embedded in the app bundle. The build signs the bundle ad hoc for local use. Distribution outside the build Mac requires separate distribution signing and notarization.
+The test command builds the app, runs the shared Rust GUI tests, and exercises the Swift-to-Rust optimization, cache, log, and save workflow. To build an optimized app, run `bash packobf_gui/platforms/macos/build.sh release` and look for the bundle under `packobf_gui/target/macos/<arch>/release/`. Pass an optional target architecture (`x86_64`, `arm64`, `x86_64-apple-darwin`, or `aarch64-apple-darwin`) as a second argument to cross-compile when the matching Rust target is installed. The Rust library is embedded in the app bundle. The build signs the bundle ad hoc for local use. Distribution outside the build Mac requires separate distribution signing and notarization.
 
 ## Build and run on Linux
 
