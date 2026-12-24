@@ -209,6 +209,59 @@ fn test_optimized_zip_writer_deflate_store_dedup_cache_and_concurrency() {
         payload
     );
 
+    let mut cbuf4 = Cursor::new(Vec::new());
+    let cw4 = OptimizedZipWriter::new(&mut cbuf4);
+    cw4.add_file("f.txt", payload, &Options::best(), &cache)
+        .unwrap();
+    cw4.finish().unwrap();
+    assert_eq!(
+        cache
+            .as_ref()
+            .unwrap()
+            .with_item(&hash, ItemType::Generic, |it| it.compression),
+        Some(Compression::Best as u8)
+    );
+    assert_eq!(
+        parse_optimized_zip(&cbuf4.into_inner())
+            .get("f.txt")
+            .unwrap()
+            .data,
+        payload
+    );
+
+    let mut cbuf5 = Cursor::new(Vec::new());
+    let cw5 = OptimizedZipWriter::new(&mut cbuf5);
+    cw5.add_file("f.txt", payload, &Options::ultra(), &cache)
+        .unwrap();
+    cw5.finish().unwrap();
+    assert_eq!(
+        cache
+            .as_ref()
+            .unwrap()
+            .with_item(&hash, ItemType::Generic, |it| it.compression),
+        Some(Compression::Ultra as u8)
+    );
+    assert_eq!(
+        parse_optimized_zip(&cbuf5.into_inner())
+            .get("f.txt")
+            .unwrap()
+            .data,
+        payload
+    );
+
+    let mut cbuf6 = Cursor::new(Vec::new());
+    let cw6 = OptimizedZipWriter::new(&mut cbuf6);
+    cw6.add_file("f.txt", payload, &Options::normal(), &cache)
+        .unwrap();
+    cw6.finish().unwrap();
+    assert_eq!(
+        parse_optimized_zip(&cbuf6.into_inner())
+            .get("f.txt")
+            .unwrap()
+            .data,
+        payload
+    );
+
     // 3. Concurrent add_file with deduplicated payloads
     let mut pbuf = Cursor::new(Vec::new());
     let pwriter = OptimizedZipWriter::new(&mut pbuf);

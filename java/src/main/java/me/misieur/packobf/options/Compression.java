@@ -2,7 +2,9 @@ package me.misieur.packobf.options;
 
 public enum Compression {
     FAST(0),
-    NORMAL(1);
+    NORMAL(1),
+    BEST(2),
+    ULTRA(3);
 
     private final int value;
 

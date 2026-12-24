@@ -12,6 +12,7 @@ use dashmap::DashMap;
 use libdeflater::{Decompressor, adler32};
 use packobf::cache::{Cache, ItemType};
 use packobf::deflate::libdeflater::{libdeflater_deflate, libdeflater_zlib};
+use packobf::deflate::zopfli::{zopfli_deflate, zopfli_zlib};
 use packobf::options::{Compression, Options, Preset, ShaderCompression, SoundQuality};
 use packobf::version::{
     MinecraftVersion, get_target_mc_version, get_version, set_target_version,
@@ -25,7 +26,7 @@ fn test_options_presets_and_enums() {
     assert!(matches!(fast.compression, Compression::Fast));
     assert!(!fast.rename_files);
     assert!(!fast.block_unzipping);
-    assert!(!fast.corrupt_png_files);
+    assert!(fast.corrupt_png_files);
     assert!(!fast.raw_json);
     assert!(!fast.keep_unknown_fields);
     assert_eq!(fast.shader_compression, ShaderCompression::None);
@@ -35,21 +36,33 @@ fn test_options_presets_and_enums() {
     assert!(matches!(normal.compression, Compression::Normal));
     assert!(!normal.rename_files);
     assert!(!normal.block_unzipping);
-    assert!(!normal.corrupt_png_files);
+    assert!(normal.corrupt_png_files);
     assert!(!normal.raw_json);
     assert!(!normal.keep_unknown_fields);
 
     let best = Options::from_preset(Preset::Best);
-    assert!(matches!(best.compression, Compression::Normal));
+    assert!(matches!(best.compression, Compression::Best));
     assert!(best.rename_files);
     assert!(best.block_unzipping);
     assert!(best.corrupt_png_files);
     assert!(!best.raw_json);
     assert!(!best.keep_unknown_fields);
 
+    let ultra = Options::from_preset(Preset::Ultra);
+    assert!(matches!(ultra.compression, Compression::Ultra));
+    assert!(ultra.rename_files);
+    assert!(ultra.block_unzipping);
+    assert!(ultra.corrupt_png_files);
+    assert!(!ultra.raw_json);
+    assert!(!ultra.keep_unknown_fields);
+    assert_eq!(ultra.shader_compression, ShaderCompression::None);
+    assert_eq!(ultra.sound_quality, SoundQuality::Dynamic);
+
     assert!(matches!(Compression::from_u8(0), Compression::Fast));
     assert!(matches!(Compression::from_u8(1), Compression::Normal));
-    assert!(matches!(Compression::from_u8(255), Compression::Normal));
+    assert!(matches!(Compression::from_u8(2), Compression::Best));
+    assert!(matches!(Compression::from_u8(3), Compression::Ultra));
+    assert!(matches!(Compression::from_u8(255), Compression::Fast));
 
     assert_eq!(ShaderCompression::from_u8(0), ShaderCompression::None);
     assert_eq!(ShaderCompression::from_u8(1), ShaderCompression::Minify);
@@ -160,6 +173,50 @@ fn test_libdeflater_deflate_and_zlib() {
         inflate_raw_deflate(&without_checksum[2..without_checksum.len() - 4]),
         input
     );
+}
+
+#[test]
+fn test_zopfli_deflate_and_zlib() {
+    let inputs: Vec<Vec<u8>> = vec![
+        vec![],
+        b"hello world".to_vec(),
+        b"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".to_vec(),
+        (0..=255).collect(),
+    ];
+
+    for ultra in [false, true] {
+        for input in &inputs {
+            let compressed = zopfli_deflate(input, ultra).unwrap();
+            assert_eq!(&inflate_raw_deflate(&compressed), input);
+        }
+    }
+
+    let input = b"PackOBF zlib compression test payload repeated repeated repeated";
+    for ultra in [false, true] {
+        let with_checksum = zopfli_zlib(input, ultra, true).unwrap();
+        assert_eq!(&with_checksum[..2], &[0x78, 0x9C]);
+        assert_eq!(
+            &with_checksum[with_checksum.len() - 4..],
+            &adler32(input).to_be_bytes()
+        );
+        let mut decompressor = Decompressor::new();
+        let mut out = vec![0_u8; input.len()];
+        let n = decompressor
+            .zlib_decompress(&with_checksum, &mut out)
+            .unwrap();
+        assert_eq!(&out[..n], input);
+
+        let without_checksum = zopfli_zlib(input, ultra, false).unwrap();
+        assert_eq!(&without_checksum[..2], &[0x78, 0x9C]);
+        assert_eq!(
+            &without_checksum[without_checksum.len() - 4..],
+            &[0, 0, 0, 0]
+        );
+        assert_eq!(
+            inflate_raw_deflate(&without_checksum[2..without_checksum.len() - 4]),
+            input
+        );
+    }
 }
 
 #[test]

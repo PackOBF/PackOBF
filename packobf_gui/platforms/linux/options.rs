@@ -28,7 +28,12 @@ impl Controls {
             &group,
             "Compression",
             "Global compression level for the resource pack.",
-            &[("Fast", Compression::Fast), ("Normal", Compression::Normal)],
+            &[
+                ("Fast", Compression::Fast),
+                ("Normal", Compression::Normal),
+                ("Best", Compression::Best),
+                ("Ultra", Compression::Ultra),
+            ],
             1,
         );
         let shader = Choice::new(

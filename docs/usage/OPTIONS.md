@@ -20,9 +20,11 @@
 Used for any file in the resource pack and PNG images before being compressed in the resource pack.
 
 | Compression level | Description                                      |
-|-------------------|--------------------------------------------------|
-| Fast              | Uses libdeflate level 6 and fast oxipng options  |
-| Normal            | Uses libdeflate level 12 and slow oxipng options |
+|-------------------|-----------------------------------------------------------------------------------|
+| Fast              | Uses libdeflate level 6 and fast oxipng options                                   |
+| Normal            | Uses libdeflate level 12 and balanced oxipng options                              |
+| Best              | Uses Zopfli (15 iterations, up to 15 block splits) and slower oxipng options      |
+| Ultra             | Uses Zopfli (100 iterations, up to 100 block splits) and very slow oxipng options |
 
 > [!NOTE]
 > You may not want to use the Ultra compression level if it's not for testing/benchmarking

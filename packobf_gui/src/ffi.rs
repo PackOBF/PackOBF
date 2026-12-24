@@ -29,8 +29,7 @@ impl Settings {
         use SoundQuality::*;
 
         let compression = match self.compression {
-            0 => Compression::Fast,
-            1 => Compression::Normal,
+            value @ 0..=3 => Compression::from_u8(value),
             _ => return Err("Invalid compression"),
         };
         let shader_compression = match self.shader_compression {
@@ -255,6 +254,22 @@ mod tests {
         assert!(options.raw_json);
         assert!(options.keep_unknown_fields);
         assert_eq!(options.num_threads, Some(256));
+
+        settings.compression = 2;
+        assert!(matches!(
+            settings.options().unwrap().compression,
+            Compression::Best
+        ));
+
+        settings.compression = 3;
+        assert!(matches!(
+            settings.options().unwrap().compression,
+            Compression::Ultra
+        ));
+
+        settings.compression = 4;
+        assert!(settings.options().is_err());
+        settings.compression = 0;
 
         settings.worker_threads = 257;
         assert!(settings.options().is_err());

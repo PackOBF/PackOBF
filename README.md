@@ -100,7 +100,7 @@ packobf_cli -i input.zip -o output.zip
 ```
 
 > [!TIP]
-> Using `--preset` (`fast`, `normal`, or `best`) is a good starting point when trying PackOBF for the first time.
+> Using `--preset` (`fast`, `normal`, `best`, or `ultra`) is a good starting point when trying PackOBF for the first time.
 
 See [docs/usage/OPTIONS.md](docs/usage/OPTIONS.md) for detailed explanations of every option.
 
@@ -113,10 +113,10 @@ Usage: packobf_cli [OPTIONS] --input-file <FILE> --output-file <FILE>
 Options:
   -i, --input-file <FILE>
   -o, --output-file <FILE>
-  -p, --preset <PRESET>                          [possible values: fast, normal, best]
+  -p, --preset <PRESET>                          [possible values: fast, normal, best, ultra]
   -l, --log-level <LOG_LEVEL>                    [default: info] [possible values: info, warning, error, none]
       --cache-file <CACHE_FILE>
-  -c, --compression <COMPRESSION>                [default: normal] [possible values: fast, normal]
+  -c, --compression <COMPRESSION>                [default: normal] [possible values: fast, normal, best, ultra]
   -S, --shader-compression <SHADER_COMPRESSION>  [default: none] [possible values: none, minify, conservative, balanced, aggressive]
   -s, --sound-quality <SOUND_QUALITY>            [default: dynamic] [possible values: dynamic, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
   -r, --rename-files

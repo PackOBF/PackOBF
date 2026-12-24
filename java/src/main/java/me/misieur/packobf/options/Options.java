@@ -99,7 +99,7 @@ public final class Options {
                 SoundQuality.DYNAMIC,
                 false,
                 false,
-                false,
+                true,
                 Optional.empty(),
                 Optional.empty()
         );
@@ -112,16 +112,28 @@ public final class Options {
                 SoundQuality.DYNAMIC,
                 false,
                 false,
-                false,
+                true,
                 Optional.empty(),
                 Optional.empty()
         );
     }
 
-
     public static Options best() {
         return new Options(
-                Compression.NORMAL,
+                Compression.BEST,
+                ShaderCompression.NONE,
+                SoundQuality.DYNAMIC,
+                true,
+                true,
+                true,
+                Optional.empty(),
+                Optional.empty()
+        );
+    }
+
+    public static Options ultra() {
+        return new Options(
+                Compression.ULTRA,
                 ShaderCompression.NONE,
                 SoundQuality.DYNAMIC,
                 true,

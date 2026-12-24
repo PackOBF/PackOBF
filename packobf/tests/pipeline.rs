@@ -443,7 +443,9 @@ fn test_pipeline_block_unzipping_and_corrupt_png_files() {
     let corrupt_png = &out_protected.get("pack.png").unwrap().data;
     assert!(corrupt_png.ends_with(b"\x00\x00\x00\x00IEND"));
 
-    let (out_clean, _, _) = run_pipeline(input_zip, &Options::fast(), &None);
+    let mut clean_opts = Options::fast();
+    clean_opts.corrupt_png_files = false;
+    let (out_clean, _, _) = run_pipeline(input_zip, &clean_opts, &None);
     assert!(out_clean.get("\0").is_none());
     let clean_png = &out_clean.get("pack.png").unwrap().data;
     assert_eq!(
