@@ -39,6 +39,9 @@ use zip::ZipArchive;
 #[global_allocator]
 static ALLOC: dhat::Alloc = dhat::Alloc;
 
+#[cfg(feature = "profiling")]
+use std::sync::Arc;
+
 pub fn process_zip(
     input_bytes: Vec<u8>,
     options: &Options,
