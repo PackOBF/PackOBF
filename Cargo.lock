@@ -100,8 +100,7 @@ dependencies = [
 [[package]]
 name = "aotuv_lancer_vorbis_sys"
 version = "0.1.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5bc4fd1a61860d2f1198b60bedd30910eaffa978f1ee6214dfb24ac70d589225"
+source = "git+https://github.com/PackOBF/vorbis-rs#a81989cbfe76cadb6b6a948e6986534338a2f291"
 dependencies = [
  "cc",
  "ogg_next_sys",
@@ -1268,8 +1267,7 @@ dependencies = [
 [[package]]
 name = "ogg_next_sys"
 version = "0.1.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ed2d7a48e247c2bb07e633aefb65a38648ea58c7eedd4e4408a5861721ab049b"
+source = "git+https://github.com/PackOBF/vorbis-rs#a81989cbfe76cadb6b6a948e6986534338a2f291"
 dependencies = [
  "cc",
 ]
@@ -2095,8 +2093,7 @@ checksum = "0d4a1f349e2ec5ca1ec3dcaa1baae4dac542a45b9d7ea1778f88ab1ed96e48c9"
 [[package]]
 name = "vorbis_rs"
 version = "0.5.6"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "49c5da94d280f7a27e8c937e9b73df2da3e23a2583f48471fd8fb4c72f9c1933"
+source = "git+https://github.com/PackOBF/vorbis-rs#a81989cbfe76cadb6b6a948e6986534338a2f291"
 dependencies = [
  "aotuv_lancer_vorbis_sys",
  "errno",

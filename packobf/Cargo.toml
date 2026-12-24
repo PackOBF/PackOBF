@@ -26,24 +26,20 @@ arc-swap = "1"
 dhat = { version = "0.3", optional = true }
 crossbeam = "0.8"
 itertools = "0.15"
-vorbis_rs = { version = "0.5", optional = true }
+vorbis_rs = { git = "https://github.com/PackOBF/vorbis-rs" }
 zopfli = "0.8.4"
 
 [build-dependencies]
 phf_codegen = "0.14"
 
 [features]
-default = [
-    "vorbis_rs"
-]
-vorbis_rs = [
-    "dep:vorbis_rs"
-]
+default = []
 profiling = []
 dhat-heap = ["dep:dhat"]
 web = [
     "libdeflater/freestanding",
-    "oxipng/freestanding"
+    "oxipng/freestanding",
+    "vorbis_rs/freestanding"
 ]
 
 [lints.clippy]

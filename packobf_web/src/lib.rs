@@ -10,7 +10,6 @@ pub fn init() {
 }
 
 use tokio::sync::{mpsc, oneshot, watch};
-use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
 pub async fn process_zip(

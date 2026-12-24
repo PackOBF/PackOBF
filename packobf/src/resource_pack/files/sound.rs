@@ -4,11 +4,9 @@ use crate::options::{Options, SoundQuality};
 use crate::resource_pack::identifier::Identifier;
 use crate::resource_pack::mapping::get_mappings;
 use crate::{LogMessage, profile_scope};
-#[cfg(feature = "vorbis_rs")]
 use sha2::{Digest, Sha256};
 use std::io::{Cursor, Error};
 use std::num::NonZeroU8;
-#[cfg(feature = "vorbis_rs")]
 use vorbis_rs::{VorbisBitrateManagementStrategy, VorbisDecoder, VorbisEncoderBuilder};
 
 #[derive(Clone, Debug)]
@@ -38,7 +36,6 @@ impl Sound {
         cache: &Option<Cache>,
     ) -> Vec<u8> {
         profile_scope!(std::any::type_name_of_val(&Sound::optimize));
-        #[cfg(feature = "vorbis_rs")]
         {
             let quality_key = option.sound_quality as u8;
             let cache_data: Option<(&Cache, [u8; 32])> = cache.as_ref().map(|c| {
@@ -81,8 +78,6 @@ impl Sound {
                 }
             }
         }
-        #[cfg(not(feature = "vorbis_rs"))]
-        self.bytes.clone()
     }
 
     pub fn path(&self) -> String {
@@ -100,7 +95,6 @@ impl Sound {
     }
 }
 
-#[cfg(feature = "vorbis_rs")]
 pub fn convert_ogg(
     input: &[u8],
     channels: u8,

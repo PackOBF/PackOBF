@@ -22,5 +22,4 @@ zopfli = { git = "https://github.com/PackOBF/zopfli" }
 opt-level = "z"
 lto = true
 codegen-units = 1
-strip = true
 #debug = 1 # for dhat
