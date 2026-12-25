@@ -1172,11 +1172,13 @@ fn test_pipeline_rename_files_version_aware_item_atlas_compatibility() {
     assert!(out_target_legacy.get(&resolved).is_some());
 
     // 2. Untargeted pre-1.21.11 pack: item textures resolve through BOTH blocks.json and items.json
+    //    (and blocks.json only includes the items directory since there are no block textures)
     let mut untargeted_opts = Options::fast();
     untargeted_opts.rename_files = true;
     let (out_untargeted, _, _) = run_pipeline(legacy_pack, &untargeted_opts, &None);
     let blocks_atlas = out_untargeted.json("assets/minecraft/atlases/blocks.json");
     let items_atlas = out_untargeted.json("assets/minecraft/atlases/items.json");
+    assert_eq!(blocks_atlas["sources"].as_array().unwrap().len(), 1);
     let item_json = out_untargeted.json("assets/custom/items/wand.json");
     let mapped_model = item_json["model"]["model"].as_str().unwrap();
     let model_json = out_untargeted.json(&resolve_id_to_path(mapped_model, "models", "json"));
@@ -1188,7 +1190,8 @@ fn test_pipeline_rename_files_version_aware_item_atlas_compatibility() {
     assert_eq!(via_blocks, via_items);
     assert!(out_untargeted.get(&via_blocks).is_some());
 
-    // 3. Modern-only pack (min_format >= 75): items stay only in items.json, not duplicated in blocks.json
+    // 3. Modern-only pack (min_format >= 75) with only item textures: items.json is generated
+    //    and blocks.json is omitted because no files are in the blocks atlas
     let modern_pack = build_input_zip(
         &[
             (
@@ -1208,16 +1211,53 @@ fn test_pipeline_rename_files_version_aware_item_atlas_compatibility() {
         &[],
     );
     let (out_modern, _, _) = run_pipeline(modern_pack, &untargeted_opts, &None);
-    let modern_blocks = out_modern.json("assets/minecraft/atlases/blocks.json");
+    assert!(
+        out_modern
+            .get("assets/minecraft/atlases/blocks.json")
+            .is_none()
+    );
     let modern_items = out_modern.json("assets/minecraft/atlases/items.json");
     let item_json = out_modern.json("assets/custom/items/wand.json");
     let mapped_model = item_json["model"]["model"].as_str().unwrap();
     let model_json = out_modern.json(&resolve_id_to_path(mapped_model, "models", "json"));
     let sprite = model_json["textures"]["layer0"].as_str().unwrap();
-    assert!(resolve_sprite_via_atlas(&modern_blocks, sprite).is_none());
     let via_items = resolve_sprite_via_atlas(&modern_items, sprite)
         .expect("1.21.11+ item sprite must resolve via items.json");
     assert!(out_modern.get(&via_items).is_some());
+
+    // 4. Modern-only pack with both block and item textures: items stay only in items.json,
+    //    not duplicated in blocks.json
+    let block_png = make_png(8, 8, 82);
+    let modern_both_pack = build_input_zip(
+        &[
+            (
+                "pack.mcmeta",
+                br#"{"pack":{"min_format":75,"max_format":88,"description":"1.21.11+"}}"#,
+            ),
+            (
+                "assets/custom/items/wand.json",
+                br#"{"model":{"type":"minecraft:model","model":"custom:item/wand"}}"#,
+            ),
+            (
+                "assets/custom/models/item/wand.json",
+                br#"{"parent":"minecraft:item/generated","textures":{"layer0":"custom:item/wand"}}"#,
+            ),
+            ("assets/custom/textures/item/wand.png", &item_png),
+            ("assets/custom/textures/block/ore.png", &block_png),
+        ],
+        &[],
+    );
+    let (out_modern_both, _, _) = run_pipeline(modern_both_pack, &untargeted_opts, &None);
+    let modern_blocks = out_modern_both.json("assets/minecraft/atlases/blocks.json");
+    let modern_items = out_modern_both.json("assets/minecraft/atlases/items.json");
+    let item_json = out_modern_both.json("assets/custom/items/wand.json");
+    let mapped_model = item_json["model"]["model"].as_str().unwrap();
+    let model_json = out_modern_both.json(&resolve_id_to_path(mapped_model, "models", "json"));
+    let sprite = model_json["textures"]["layer0"].as_str().unwrap();
+    assert!(resolve_sprite_via_atlas(&modern_blocks, sprite).is_none());
+    let via_items = resolve_sprite_via_atlas(&modern_items, sprite)
+        .expect("1.21.11+ item sprite must resolve via items.json");
+    assert!(out_modern_both.get(&via_items).is_some());
 }
 
 #[test]
@@ -1282,10 +1322,12 @@ fn test_pipeline_rename_files_updates_paletted_permutations_and_sprites() {
         "expected no warnings or errors for valid paletted_permutations pack, got: {logs:?}"
     );
 
+    assert!(out.get("assets/minecraft/atlases/items.json").is_none());
+
     let blocks_atlas = out.json("assets/minecraft/atlases/blocks.json");
-    let paletted = blocks_atlas["sources"]
-        .as_array()
-        .unwrap()
+    let sources = blocks_atlas["sources"].as_array().unwrap();
+    assert_eq!(sources.len(), 1);
+    let paletted = sources
         .iter()
         .find(|s| s["type"] == "paletted_permutations")
         .expect("paletted_permutations source should remain in blocks atlas");

@@ -492,7 +492,7 @@ fn test_renamer_usage_frequency_ordering_dual_atlas_warning_and_missing_atlases(
             .starts_with("_:_/")
     );
 
-    // Pack with NO atlases still gets synthesized blocks & items atlases when renaming
+    // Pack with no files in blocks or items atlases does not generate atlas files
     let minimal_zip = build_input_zip(
         &[(
             "pack.mcmeta",
@@ -504,9 +504,59 @@ fn test_renamer_usage_frequency_ordering_dual_atlas_warning_and_missing_atlases(
     assert!(
         min_out
             .get("assets/minecraft/atlases/blocks.json")
-            .is_some()
+            .is_none()
     );
-    assert!(min_out.get("assets/minecraft/atlases/items.json").is_some());
+    assert!(min_out.get("assets/minecraft/atlases/items.json").is_none());
+
+    // Pack with only block textures generates blocks.json (without items directory) and omits items.json
+    let blocks_only_zip = build_input_zip(
+        &[
+            (
+                "pack.mcmeta",
+                br#"{"pack":{"pack_format":46,"description":""}}"#,
+            ),
+            ("assets/custom/textures/block/ore.png", &png),
+        ],
+        &[],
+    );
+    let (blocks_only_out, _, _) = run_pipeline(blocks_only_zip, &opts, &None);
+    let blocks_only_atlas = blocks_only_out.json("assets/minecraft/atlases/blocks.json");
+    assert_eq!(blocks_only_atlas["sources"].as_array().unwrap().len(), 1);
+    assert!(
+        blocks_only_out
+            .get("assets/minecraft/atlases/items.json")
+            .is_none()
+    );
+
+    // Pack with empty/unused directory-only atlases and no matching textures omits both atlas files
+    let empty_atlases_zip = build_input_zip(
+        &[
+            (
+                "pack.mcmeta",
+                br#"{"pack":{"pack_format":46,"description":""}}"#,
+            ),
+            (
+                "assets/minecraft/atlases/blocks.json",
+                br#"{"sources":[{"type":"directory","source":"empty_blocks","prefix":"eb/"}]}"#,
+            ),
+            (
+                "assets/minecraft/atlases/items.json",
+                br#"{"sources":[{"type":"directory","source":"empty_items","prefix":"ei/"}]}"#,
+            ),
+        ],
+        &[],
+    );
+    let (empty_atlases_out, _, _) = run_pipeline(empty_atlases_zip, &opts, &None);
+    assert!(
+        empty_atlases_out
+            .get("assets/minecraft/atlases/blocks.json")
+            .is_none()
+    );
+    assert!(
+        empty_atlases_out
+            .get("assets/minecraft/atlases/items.json")
+            .is_none()
+    );
 }
 
 #[test]

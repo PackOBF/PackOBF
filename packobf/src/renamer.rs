@@ -326,11 +326,22 @@ fn rebuild_atlases(
     atlas_support: AtlasSupport,
 ) {
     profile_scope!(std::any::type_name_of_val(&rebuild_atlases));
+    let has_blocks_files = mappings
+        .assets_mapping
+        .values()
+        .any(|id| id.path.starts_with(BLOCKS_SOURCE_PATH));
+    let has_items_files = mappings
+        .assets_mapping
+        .values()
+        .any(|id| id.path.starts_with(ITEMS_SOURCE_PATH));
+
     let mut specs = vec![(
         AtlasType::Blocks,
         BLOCKS_SOURCE,
         BLOCKS_SOURCE_PATH,
         BLOCKS_PREFIX,
+        has_blocks_files,
+        atlas_support.include_items_in_blocks && has_items_files,
     )];
     if atlas_support.emit_items_atlas {
         specs.push((
@@ -338,22 +349,32 @@ fn rebuild_atlases(
             ITEMS_SOURCE,
             ITEMS_SOURCE_PATH,
             ITEMS_PREFIX,
+            has_items_files,
+            false,
         ));
     }
 
-    for (atlas_type, source, asset_prefix, sprite_prefix) in specs {
-        let extra_items_dir =
-            atlas_type == AtlasType::Blocks && atlas_support.include_items_in_blocks;
+    let strip_unknown = crate::resource_pack::files::get_strip_unknown_fields();
+
+    for (
+        atlas_type,
+        source,
+        asset_prefix,
+        sprite_prefix,
+        include_primary_dir,
+        include_extra_items_dir,
+    ) in specs
+    {
         let directory = || vanilla_mcdoc_rs::SpriteSource::directory(source, sprite_prefix);
         let items_directory =
             || vanilla_mcdoc_rs::SpriteSource::directory(ITEMS_SOURCE, ITEMS_PREFIX);
         let mut base_exists = false;
-        for asset in &mut pack.assets {
+        pack.assets.retain_mut(|asset| {
             let Asset::Atlas(atlas) = asset else {
-                continue;
+                return true;
             };
             if atlas.atlas_type != atlas_type {
-                continue;
+                return true;
             }
             base_exists |= atlas.overlay.is_empty();
             atlas.json.sources.retain_mut(|source| match source {
@@ -415,15 +436,21 @@ fn rebuild_atlases(
                 }
                 _ => true,
             });
-            atlas.json.sources.push(directory());
-            if extra_items_dir {
+            if include_primary_dir {
+                atlas.json.sources.push(directory());
+            }
+            if include_extra_items_dir {
                 atlas.json.sources.push(items_directory());
             }
-        }
+            !atlas.json.sources.is_empty() || (!strip_unknown && !atlas.json.extra.is_empty())
+        });
 
-        if !base_exists {
-            let mut sources = vec![directory()];
-            if extra_items_dir {
+        if !base_exists && (include_primary_dir || include_extra_items_dir) {
+            let mut sources = Vec::new();
+            if include_primary_dir {
+                sources.push(directory());
+            }
+            if include_extra_items_dir {
                 sources.push(items_directory());
             }
             pack.assets.push(Asset::Atlas(Atlas {
