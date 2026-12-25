@@ -9,7 +9,7 @@ pub struct Options {
     #[arg(short('c'), long, value_enum, default_value_t = Compression::Normal)]
     pub compression: Compression,
     // -S/--shader-compression
-    #[arg(short('S'), long, value_enum, default_value_t = ShaderCompression::None)]
+    #[arg(short('S'), long, value_enum, default_value_t = ShaderCompression::Conservative)]
     pub shader_compression: ShaderCompression,
     // -s/--sound-quality
     #[arg(short('s'), long, value_enum, allow_negative_numbers = true, default_value_t = SoundQuality::Dynamic)]
@@ -51,7 +51,7 @@ impl Options {
     pub const fn fast() -> Self {
         Self {
             compression: Compression::Fast,
-            shader_compression: ShaderCompression::None,
+            shader_compression: ShaderCompression::Minify,
             sound_quality: SoundQuality::Dynamic,
             rename_files: false,
             block_unzipping: false,
@@ -66,7 +66,7 @@ impl Options {
     pub const fn normal() -> Self {
         Self {
             compression: Compression::Normal,
-            shader_compression: ShaderCompression::None,
+            shader_compression: ShaderCompression::Conservative,
             sound_quality: SoundQuality::Dynamic,
             rename_files: false,
             block_unzipping: false,
@@ -81,7 +81,7 @@ impl Options {
     pub const fn best() -> Self {
         Self {
             compression: Compression::Best,
-            shader_compression: ShaderCompression::None,
+            shader_compression: ShaderCompression::Balanced,
             sound_quality: SoundQuality::Dynamic,
             rename_files: true,
             block_unzipping: true,
@@ -96,7 +96,7 @@ impl Options {
     pub const fn ultra() -> Self {
         Self {
             compression: Compression::Ultra,
-            shader_compression: ShaderCompression::None,
+            shader_compression: ShaderCompression::Aggressive,
             sound_quality: SoundQuality::Dynamic,
             rename_files: true,
             block_unzipping: true,
