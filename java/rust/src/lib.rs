@@ -47,6 +47,7 @@ pub extern "system" fn Java_me_misieur_packobf_Native_optimizeZip<'caller>(
                 compression: Compression::from_u8(comp_val.try_into().unwrap_or(0)),
                 shader_compression: ShaderCompression::from_u8(shader_comp_val.try_into().unwrap_or(0)),
                 sound_quality: match sound_qual_val {
+                    -10 => SoundQuality::Dynamic,
                     -1 => SoundQuality::MinusOne,
                     0 => SoundQuality::Zero,
                     1 => SoundQuality::One,
@@ -59,7 +60,7 @@ pub extern "system" fn Java_me_misieur_packobf_Native_optimizeZip<'caller>(
                     8 => SoundQuality::Eight,
                     9 => SoundQuality::Nine,
                     10 => SoundQuality::Ten,
-                    _ => SoundQuality::Dynamic
+                    _ => SoundQuality::Original
                 },
                 rename_files: env
                     .get_field(&options, jni_str!("renameFiles"), jni_sig!("Z"))?

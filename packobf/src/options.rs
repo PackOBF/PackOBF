@@ -52,7 +52,7 @@ impl Options {
         Self {
             compression: Compression::Fast,
             shader_compression: ShaderCompression::Minify,
-            sound_quality: SoundQuality::Dynamic,
+            sound_quality: SoundQuality::Original,
             rename_files: false,
             block_unzipping: false,
             corrupt_png_files: true,
@@ -178,37 +178,37 @@ impl ShaderCompression {
 #[repr(u8)]
 #[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Deserialize)]
 pub enum SoundQuality {
-    Dynamic = 0,
+    Original = 0,
+    Dynamic = 1,
     #[value(name = "-1")]
-    MinusOne = 1,
+    MinusOne = 2,
     #[value(name = "0")]
-    Zero = 2,
+    Zero = 3,
     #[value(name = "1")]
-    One = 3,
+    One = 4,
     #[value(name = "2")]
-    Two = 4,
+    Two = 5,
     #[value(name = "3")]
-    Three = 5,
+    Three = 6,
     #[value(name = "4")]
-    Four = 6,
+    Four = 7,
     #[value(name = "5")]
-    Five = 7,
+    Five = 8,
     #[value(name = "6")]
-    Six = 8,
+    Six = 9,
     #[value(name = "7")]
-    Seven = 9,
+    Seven = 10,
     #[value(name = "8")]
-    Eight = 10,
+    Eight = 11,
     #[value(name = "9")]
-    Nine = 11,
+    Nine = 12,
     #[value(name = "10")]
-    Ten = 12,
+    Ten = 13,
 }
 
 impl SoundQuality {
     pub const fn value(&self) -> Option<f32> {
         match self {
-            Self::Dynamic => None,
             Self::MinusOne => Some(-0.1),
             Self::Zero => Some(0.0),
             Self::One => Some(0.1),
@@ -221,6 +221,7 @@ impl SoundQuality {
             Self::Eight => Some(0.8),
             Self::Nine => Some(0.9),
             Self::Ten => Some(1.0),
+            _ => None,
         }
     }
 

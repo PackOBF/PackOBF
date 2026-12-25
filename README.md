@@ -52,7 +52,7 @@ malformed media.
 |----------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | JSON files     | Parses `items`, `models`, `blockstates`, `fonts`, `equipment`, `sound_definitions`, and `atlases` using Minecraft's schema; strips unknown fields, default values, and whitespace (all other JSON files are minified). Optional `--keep-unknown-fields` preserves custom/modded fields, and `--raw-json` skips typed parsing to only minify JSON files. |
 | PNG textures   | Losslessly optimizes PNGs with [PackOBF/oxipng](https://github.com/PackOBF/oxipng). Optional `--corrupt-png-files` removes four extra bytes per PNG so most image editors reject them while Minecraft still loads them.                                       |
-| OGG sounds     | Re-encodes `.ogg` audio to mono using `libvorbis` VBR, either with duration-based `dynamic` quality or a fixed quality from `-1` to `10`. Unreadable sounds are logged and kept as-is.                                                                        |
+| OGG sounds     | Re-encodes `.ogg` audio to mono using `libvorbis` VBR, either with duration-based `dynamic` quality or a fixed quality from `-1` to `10`. Unreadable sounds are logged and kept as-is. Use `original` to skimp this.                                                                       |
 | Shaders        | Minifies and obfuscates core and post shaders with [MC-GLSL](https://github.com/PackOBF/MC-GLSL) (`minify`, `conservative`, `balanced`, `aggressive`).                                                                                                        |
 | File renaming  | Shortens non-vanilla overlays, models, textures, and sounds (for example `assets/_/textures/i/a.png` instead of `assets/minecraft/textures/item/my_cool_item.png`) and rewrites all references, assigning shorter names to more frequently referenced assets. |
 | ZIP archive    | Custom ZIP writer deduplicates identical file payloads and omits directory entries and unused header fields. Optional `--block-unzipping` blocks `jar`, JD-GUI, and extraction mods while keeping Minecraft compatibility.                                    |
@@ -118,7 +118,7 @@ Options:
       --cache-file <CACHE_FILE>
   -c, --compression <COMPRESSION>                [default: normal] [possible values: fast, normal, best, ultra]
   -S, --shader-compression <SHADER_COMPRESSION>  [default: none] [possible values: none, minify, conservative, balanced, aggressive]
-  -s, --sound-quality <SOUND_QUALITY>            [default: dynamic] [possible values: dynamic, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+  -s, --sound-quality <SOUND_QUALITY>            [default: dynamic] [possible values: original, dynamic, -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
   -r, --rename-files
   -b, --block-unzipping
   -C, --corrupt-png-files

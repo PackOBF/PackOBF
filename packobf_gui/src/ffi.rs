@@ -37,7 +37,7 @@ impl Settings {
             _ => return Err("Invalid shader compression"),
         };
         let sound_quality = [
-            Dynamic, MinusOne, Zero, One, Two, Three, Four, Five, Six, Seven, Eight, Nine, Ten,
+            Original, Dynamic, MinusOne, Zero, One, Two, Three, Four, Five, Six, Seven, Eight, Nine, Ten,
         ]
         .get(usize::from(self.sound_quality))
         .ok_or("Invalid sound quality")?

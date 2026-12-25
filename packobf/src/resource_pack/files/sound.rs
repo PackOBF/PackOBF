@@ -36,46 +36,47 @@ impl Sound {
         cache: &Option<Cache>,
     ) -> Vec<u8> {
         profile_scope!(std::any::type_name_of_val(&Sound::optimize));
+        if option.sound_quality == SoundQuality::Original {
+            return self.bytes.clone();
+        }
+        let quality_key = option.sound_quality as u8;
+        let cache_data: Option<(&Cache, [u8; 32])> = cache.as_ref().map(|c| {
+            let mut sha256 = Sha256::new();
+            sha256.update(&self.bytes);
+            let hash = sha256.finalize().into();
+            (c, hash)
+        });
+        if let Some((c, hash)) = cache_data
+            && let Some(bytes) = c
+            .with_item(&hash, ItemType::Sound, |it| {
+                (it.compression == quality_key).then(|| it.data.clone())
+            })
+            .flatten()
         {
-            let quality_key = option.sound_quality as u8;
-            let cache_data: Option<(&Cache, [u8; 32])> = cache.as_ref().map(|c| {
-                let mut sha256 = Sha256::new();
-                sha256.update(&self.bytes);
-                let hash = sha256.finalize().into();
-                (c, hash)
+            let _ = logger.send(LogMessage {
+                level: Info,
+                message: format!("Sound '{}' was loaded from cache.", self.path()),
             });
-            if let Some((c, hash)) = cache_data
-                && let Some(bytes) = c
-                    .with_item(&hash, ItemType::Sound, |it| {
-                        (it.compression == quality_key).then(|| it.data.clone())
-                    })
-                    .flatten()
-            {
-                let _ = logger.send(LogMessage {
-                    level: Info,
-                    message: format!("Sound '{}' was loaded from cache.", self.path()),
-                });
-                return bytes;
-            }
+            return bytes;
+        }
 
-            match convert_ogg(&self.bytes, 1, &option.sound_quality) {
-                Ok(bytes) => {
-                    if let Some((c, hash)) = cache_data {
-                        c.add_item_hash(hash, &*bytes, quality_key, ItemType::Sound);
-                    }
-                    bytes
+        match convert_ogg(&self.bytes, 1, &option.sound_quality) {
+            Ok(bytes) => {
+                if let Some((c, hash)) = cache_data {
+                    c.add_item_hash(hash, &*bytes, quality_key, ItemType::Sound);
                 }
-                Err(e) => {
-                    let _ = logger.send(LogMessage {
-                        level: Warning,
-                        message: format!(
-                            "Could not optimize sound '{}'. Skipping optimization. Error: {}",
-                            self.path(),
-                            e
-                        ),
-                    });
-                    self.bytes.clone()
-                }
+                bytes
+            }
+            Err(e) => {
+                let _ = logger.send(LogMessage {
+                    level: Warning,
+                    message: format!(
+                        "Could not optimize sound '{}'. Skipping optimization. Error: {}",
+                        self.path(),
+                        e
+                    ),
+                });
+                self.bytes.clone()
             }
         }
     }

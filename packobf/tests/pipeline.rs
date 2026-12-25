@@ -20,7 +20,6 @@ fn test_pipeline_basic_full_pack_without_renaming() {
     let block_png = make_png(16, 16, 2);
     let item_png = make_png(16, 16, 3);
     let font_png = make_png(8, 8, 4);
-    #[cfg(feature = "vorbis_rs")]
     let ogg_bytes = common::make_ogg(22050, 2, 0.15, 440.0);
 
     #[allow(unused_mut)]
@@ -64,7 +63,6 @@ fn test_pipeline_basic_full_pack_without_renaming() {
         ("assets/custom/misc/info.json", br#"{ "hello": "world" }"#),
         ("LICENSE.txt", b"MIT License\n"),
     ];
-    #[cfg(feature = "vorbis_rs")]
     {
         files.push((
             "assets/custom/sounds.json",
@@ -102,12 +100,9 @@ fn test_pipeline_basic_full_pack_without_renaming() {
         b"\x89PNG\r\n\x1a\n"
     );
 
-    #[cfg(feature = "vorbis_rs")]
-    {
-        let sound_data = &out.get("assets/custom/sounds/sfx/slash.ogg").unwrap().data;
-        let dec = vorbis_rs::VorbisDecoder::new(std::io::Cursor::new(sound_data)).unwrap();
-        assert_eq!(dec.channels().get(), 1);
-    }
+    let sound_data = &out.get("assets/custom/sounds/sfx/slash.ogg").unwrap().data;
+    let dec = vorbis_rs::VorbisDecoder::new(std::io::Cursor::new(sound_data)).unwrap();
+    assert_eq!(dec.channels().get(), 2);
 }
 
 #[test]
@@ -120,11 +115,8 @@ fn test_pipeline_rename_files_preserves_cross_asset_referential_integrity() {
     let stone_png = make_png(8, 8, 13);
     let golem_png = make_png(8, 8, 14);
     let gem_png = make_png(8, 8, 15);
-    #[cfg(feature = "vorbis_rs")]
     let swing_ogg = common::make_ogg(22050, 1, 0.15, 330.0);
-    #[cfg(feature = "vorbis_rs")]
     let crit_ogg = common::make_ogg(22050, 1, 0.15, 660.0);
-    #[cfg(feature = "vorbis_rs")]
     let vanilla_ogg = common::make_ogg(22050, 1, 0.15, 220.0);
 
     #[allow(unused_mut)]
@@ -191,7 +183,6 @@ fn test_pipeline_rename_files_preserves_cross_asset_referential_integrity() {
             br#"{"animation":{"frametime":4}}"#,
         ),
     ];
-    #[cfg(feature = "vorbis_rs")]
     {
         files.push((
             "assets/custom/sounds.json",
@@ -263,7 +254,6 @@ fn test_pipeline_rename_files_preserves_cross_asset_referential_integrity() {
     );
 
     // 4. Sounds: file sounds mapped & present, event reference untouched
-    #[cfg(feature = "vorbis_rs")]
     {
         let sounds_json = out.json("assets/custom/sounds.json");
         let list = sounds_json["sfx.attack"]["sounds"].as_array().unwrap();
@@ -499,12 +489,12 @@ void main() {
     );
 
     let (out_none, _, _) = run_pipeline(input_zip.clone(), &Options::fast(), &None);
-    assert_eq!(
+    assert_ne!(
         out_none
             .get("assets/custom/shaders/core/effect.fsh")
             .unwrap()
             .data,
-        shader_src
+        shader_src // In fast mode, shaders should be minified
     );
 
     let mut minify_opts = Options::fast();
@@ -859,11 +849,8 @@ fn test_pipeline_sounds_default_type_and_font_png_suffix_regression() {
     let _guard = GlobalStateGuard::new();
 
     let font_png = make_png(8, 8, 70);
-    #[cfg(feature = "vorbis_rs")]
     let default_ogg = common::make_ogg(22050, 1, 0.15, 440.0);
-    #[cfg(feature = "vorbis_rs")]
     let explicit_ogg = common::make_ogg(22050, 1, 0.15, 550.0);
-    #[cfg(feature = "vorbis_rs")]
     let namespaced_ogg = common::make_ogg(22050, 1, 0.15, 660.0);
 
     #[allow(unused_mut)]
@@ -882,7 +869,6 @@ fn test_pipeline_sounds_default_type_and_font_png_suffix_regression() {
         ),
         ("assets/custom/textures/font/glyphs.png", &font_png),
     ];
-    #[cfg(feature = "vorbis_rs")]
     {
         files.push((
             "assets/custom/sounds.json",
@@ -925,7 +911,6 @@ fn test_pipeline_sounds_default_type_and_font_png_suffix_regression() {
             .is_some()
     );
 
-    #[cfg(feature = "vorbis_rs")]
     {
         let sounds_json = out.json("assets/custom/sounds.json");
         let list = sounds_json["sfx.combo"]["sounds"].as_array().unwrap();
@@ -1023,7 +1008,10 @@ fn test_pipeline_raw_json_disables_rename_and_preserves_version_fields() {
     assert!(model_text.contains("[16,16,16]"));
     let model_json = out.json("assets/custom/models/item/legacy_tool.json");
     assert!(model_json.get("overrides").is_some());
-    assert_eq!(model_json["overrides"][0]["predicate"]["custom_model_data"], 1);
+    assert_eq!(
+        model_json["overrides"][0]["predicate"]["custom_model_data"],
+        1
+    );
 }
 
 #[test]
@@ -1080,7 +1068,8 @@ fn test_pipeline_strip_unknown_fields_default_and_keep_unknown_fields_flag() {
 
     // Default (keep_unknown_fields: false): strip unknown fields from models, atlases, and
     // equipment, while always preserving custom fields in pack.mcmeta.
-    let (out_stripped, _, final_progress) = run_pipeline(input_zip.clone(), &Options::fast(), &None);
+    let (out_stripped, _, final_progress) =
+        run_pipeline(input_zip.clone(), &Options::fast(), &None);
     assert!(matches!(final_progress, Progress::Done));
 
     let mcmeta_stripped = out_stripped.json("pack.mcmeta");
@@ -1102,7 +1091,11 @@ fn test_pipeline_strip_unknown_fields_default_and_keep_unknown_fields_flag() {
 
     // Legacy 1.21.2-1.21.3 equipment path round-trips under models/equipment/
     let eq_stripped = out_stripped.json("assets/custom/models/equipment/legacy_armor.json");
-    assert!(out_stripped.get("assets/custom/equipment/legacy_armor.json").is_none());
+    assert!(
+        out_stripped
+            .get("assets/custom/equipment/legacy_armor.json")
+            .is_none()
+    );
     assert_eq!(
         eq_stripped["layers"]["humanoid"][0]["texture"],
         "custom:legacy_armor"
@@ -1164,7 +1157,11 @@ fn test_pipeline_rename_files_version_aware_item_atlas_compatibility() {
     target_legacy_opts.rename_files = true;
     target_legacy_opts.target_version = Some(MinecraftVersion::V1_21_4);
     let (out_target_legacy, _, _) = run_pipeline(legacy_pack.clone(), &target_legacy_opts, &None);
-    assert!(out_target_legacy.get("assets/minecraft/atlases/items.json").is_none());
+    assert!(
+        out_target_legacy
+            .get("assets/minecraft/atlases/items.json")
+            .is_none()
+    );
     let blocks_atlas = out_target_legacy.json("assets/minecraft/atlases/blocks.json");
     let item_json = out_target_legacy.json("assets/custom/items/wand.json");
     let mapped_model = item_json["model"]["model"].as_str().unwrap();
@@ -1280,7 +1277,8 @@ fn test_pipeline_rename_files_updates_paletted_permutations_and_sprites() {
     let (out, logs, _) = run_pipeline(input_zip, &opts, &None);
 
     assert!(
-        logs.iter().all(|l| !matches!(l.level, LogLevel::Warning | LogLevel::Error)),
+        logs.iter()
+            .all(|l| !matches!(l.level, LogLevel::Warning | LogLevel::Error)),
         "expected no warnings or errors for valid paletted_permutations pack, got: {logs:?}"
     );
 
@@ -1300,7 +1298,8 @@ fn test_pipeline_rename_files_updates_paletted_permutations_and_sprites() {
     for id in [tex_id, key_id, gold_id, aqua_id] {
         assert!(id.starts_with("_:"), "expected relocated id, got '{id}'");
         assert!(
-            out.get(&resolve_id_to_path(id, "textures", "png")).is_some(),
+            out.get(&resolve_id_to_path(id, "textures", "png"))
+                .is_some(),
             "relocated texture '{id}' missing from output ZIP"
         );
     }

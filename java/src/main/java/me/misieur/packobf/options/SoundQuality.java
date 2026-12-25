@@ -1,6 +1,7 @@
 package me.misieur.packobf.options;
 
 public enum SoundQuality {
+    ORIGINAL(-11),
     DYNAMIC(-10),
     MINUS_ONE(-1),
     ZERO(0),

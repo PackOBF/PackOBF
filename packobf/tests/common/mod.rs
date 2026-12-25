@@ -186,7 +186,6 @@ pub fn parse_png_chunks(bytes: &[u8]) -> Vec<PngChunkInfo> {
     chunks
 }
 
-#[cfg(feature = "vorbis_rs")]
 pub fn make_ogg(sample_rate: u32, channels: u8, duration_secs: f32, freq: f32) -> Vec<u8> {
     use std::num::{NonZeroU8, NonZeroU32};
     use vorbis_rs::{VorbisBitrateManagementStrategy, VorbisEncoderBuilder};

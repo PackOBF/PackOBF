@@ -96,7 +96,7 @@ public final class Options {
         return new Options(
                 Compression.FAST,
                 ShaderCompression.NONE,
-                SoundQuality.DYNAMIC,
+                SoundQuality.ORIGINAL,
                 false,
                 false,
                 true,

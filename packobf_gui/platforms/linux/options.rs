@@ -63,6 +63,7 @@ impl Controls {
             "Sound quality",
             "Re-encodes sound files using libvorbis with the requested quality.",
             &[
+                ("Original", SoundQuality::Original),
                 ("Dynamic", SoundQuality::Dynamic),
                 ("-1", SoundQuality::MinusOne),
                 ("0", SoundQuality::Zero),

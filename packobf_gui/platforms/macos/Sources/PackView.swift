@@ -61,7 +61,7 @@ struct PackView: View {
             choice("Shader compression", detail: "Parses GLSL core shaders to minify and obfuscate them.",
                    key: \.shader_compression, options: Self.indexed(["None", "Minify", "Conservative", "Balanced", "Aggressive"]))
             choice("Sound quality", detail: "Re-encodes sound files using libvorbis with the requested quality.",
-                   key: \.sound_quality, options: Self.indexed(["Dynamic"] + (-1...10).map { String($0) }))
+                   key: \.sound_quality, options: Self.indexed(["Original", "Dynamic"] + (-1...10).map { String($0) }))
             choice("Target Minecraft version", detail: "Removes parts of the resource pack specific to other Minecraft versions.",
                    key: \.target_version, options: Self.versions)
             toggle("Rename files", detail: "Renames textures, models, and sounds to shorter names.",

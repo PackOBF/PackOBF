@@ -29,8 +29,8 @@ fn test_options_presets_and_enums() {
     assert!(fast.corrupt_png_files);
     assert!(!fast.raw_json);
     assert!(!fast.keep_unknown_fields);
-    assert_eq!(fast.shader_compression, ShaderCompression::None);
-    assert_eq!(fast.sound_quality, SoundQuality::Dynamic);
+    assert_eq!(fast.shader_compression, ShaderCompression::Minify);
+    assert_eq!(fast.sound_quality, SoundQuality::Original);
 
     let normal = Options::from_preset(Preset::Normal);
     assert!(matches!(normal.compression, Compression::Normal));
@@ -55,7 +55,7 @@ fn test_options_presets_and_enums() {
     assert!(ultra.corrupt_png_files);
     assert!(!ultra.raw_json);
     assert!(!ultra.keep_unknown_fields);
-    assert_eq!(ultra.shader_compression, ShaderCompression::None);
+    assert_eq!(ultra.shader_compression, ShaderCompression::Aggressive);
     assert_eq!(ultra.sound_quality, SoundQuality::Dynamic);
 
     assert!(matches!(Compression::from_u8(0), Compression::Fast));

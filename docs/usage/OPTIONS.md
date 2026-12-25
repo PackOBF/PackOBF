@@ -62,6 +62,7 @@ sound cannot be decoded or encoded, a warning is logged and the original file is
 
 | Sound quality | Description                                                                            |
 |---------------|----------------------------------------------------------------------------------------|
+| Original       | Does not re-encode OGG sound files.|
 | Dynamic       | Default. Chooses a quality level automatically based on the sound's duration           |
 | `-1` to `10`  | Fixed `libvorbis` VBR quality level (`-1` is the lowest quality, `10` is the highest)  |
 

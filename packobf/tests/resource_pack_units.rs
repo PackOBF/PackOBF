@@ -635,7 +635,6 @@ fn test_texture_optimize_checksums_caching_and_invalid_fallback() {
     assert!(logs[0].message.contains("Could not optimize image"));
 }
 
-#[cfg(feature = "vorbis_rs")]
 #[test]
 fn test_sound_convert_ogg_and_optimize_fallback() {
     use common::make_ogg;
@@ -664,7 +663,7 @@ fn test_sound_convert_ogg_and_optimize_fallback() {
         items: DashMap::new(),
     });
     let sound = Sound::new("", Identifier::new("custom", "sfx/tone"), stereo);
-    let out = sound.optimize(&Options::fast(), &log_tx, &cache);
+    let out = sound.optimize(&Options::normal(), &log_tx, &cache);
     let dec3 = vorbis_rs::VorbisDecoder::new(Cursor::new(&out)).unwrap();
     assert_eq!(dec3.channels().get(), 1);
     assert_eq!(cache.as_ref().unwrap().items.len(), 1);
@@ -673,7 +672,7 @@ fn test_sound_convert_ogg_and_optimize_fallback() {
     // Invalid OGG logs Warning and returns original bytes
     let invalid = b"not an ogg stream".to_vec();
     let bad = Sound::new("", Identifier::new("custom", "sfx/bad"), invalid.clone());
-    assert_eq!(bad.optimize(&Options::fast(), &log_tx, &None), invalid);
+    assert_eq!(bad.optimize(&Options::normal(), &log_tx, &None), invalid);
     let logs = drain_logs(&mut log_rx);
     assert_eq!(logs.len(), 1);
     assert!(matches!(logs[0].level, LogLevel::Warning));
@@ -921,7 +920,6 @@ fn test_texture_optimize_clean_png_has_valid_chunk_crcs() {
     }
 }
 
-#[cfg(feature = "vorbis_rs")]
 #[test]
 fn test_sound_optimize_reads_from_cache_and_respects_quality() {
     use common::make_ogg;
