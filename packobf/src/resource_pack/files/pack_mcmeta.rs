@@ -92,4 +92,59 @@ impl PackMcmeta {
             .as_array()
             .is_some_and(|rules| !rules.is_empty())
     }
+
+    /// Returns the `(min_major, max_major)` pack format range declared in `pack.mcmeta`, if any.
+    pub fn format_range(&self) -> Option<(i32, i32)> {
+        let pack = self.extra.get("pack")?;
+        let mut min_fmt: Option<i32> = None;
+        let mut max_fmt: Option<i32> = None;
+        let mut extend = |lo: i32, hi: i32| {
+            min_fmt = Some(min_fmt.map_or(lo, |cur| cur.min(lo)));
+            max_fmt = Some(max_fmt.map_or(hi, |cur| cur.max(hi)));
+        };
+
+        if let Some(pf) = pack.get("pack_format").and_then(parse_format_major) {
+            extend(pf, pf);
+        }
+        if let Some((lo, hi)) = pack
+            .get("supported_formats")
+            .and_then(parse_supported_formats)
+        {
+            extend(lo, hi);
+        }
+        if let Some(min_f) = pack.get("min_format").and_then(parse_format_major) {
+            extend(min_f, min_f);
+        }
+        if let Some(max_f) = pack.get("max_format").and_then(parse_format_major) {
+            extend(max_f, max_f);
+        }
+
+        min_fmt.zip(max_fmt)
+    }
+}
+
+fn parse_format_major(value: &serde_json::Value) -> Option<i32> {
+    match value {
+        serde_json::Value::Number(n) => n.as_i64().and_then(|v| i32::try_from(v).ok()),
+        serde_json::Value::Array(arr) => arr.first().and_then(parse_format_major),
+        _ => None,
+    }
+}
+
+fn parse_supported_formats(value: &serde_json::Value) -> Option<(i32, i32)> {
+    match value {
+        serde_json::Value::Number(_) => {
+            let v = parse_format_major(value)?;
+            Some((v, v))
+        }
+        serde_json::Value::Array(arr) if arr.len() == 2 => {
+            Some((parse_format_major(&arr[0])?, parse_format_major(&arr[1])?))
+        }
+        serde_json::Value::Object(obj) => {
+            let min = obj.get("min_inclusive").and_then(parse_format_major)?;
+            let max = obj.get("max_inclusive").and_then(parse_format_major)?;
+            Some((min, max))
+        }
+        _ => None,
+    }
 }

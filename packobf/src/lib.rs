@@ -41,6 +41,7 @@ static ALLOC: dhat::Alloc = dhat::Alloc;
 
 #[cfg(feature = "profiling")]
 use std::sync::Arc;
+use crate::minecraft::builtin_files::AtlasType;
 
 pub fn process_zip(
     input_bytes: Vec<u8>,
@@ -91,8 +92,17 @@ pub fn process_zip(
         if let Some(mcmeta) = &mut pack.pack_mcmeta {
             mcmeta.overlays = None;
         }
-        if target_version.to_mc_version() < vanilla_mcdoc_rs::McVersion::new(&[1, 21, 4]) {
+        if target_version < version::MinecraftVersion::V1_21_4 {
             pack.assets.retain(|asset| !matches!(asset, Asset::Item(_)));
+        }
+        if target_version < version::MinecraftVersion::V1_21_11 {
+            pack.assets.retain(|asset| {
+                !matches!(
+                    asset,
+                    Asset::Atlas(atlas)
+                        if atlas.atlas_type == AtlasType::Items
+                )
+            });
         }
     }
 

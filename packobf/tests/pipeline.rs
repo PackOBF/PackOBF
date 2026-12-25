@@ -238,15 +238,19 @@ fn test_pipeline_rename_files_preserves_cross_asset_referential_integrity() {
     let gem_tex_path = resolve_sprite_via_atlas(&blocks_atlas, mapped_gem_sprite).unwrap();
     assert!(out.get(&gem_tex_path).is_some());
 
-    // 2. Item -> mapped Model -> mapped Item Texture via items atlas
+    // 2. Item -> mapped Model -> mapped Item Texture via items atlas (and blocks atlas for pre-1.21.11)
     let item_json = out.json("assets/custom/items/ruby_sword.json");
     let mapped_item_model = item_json["model"]["model"].as_str().unwrap();
     assert!(mapped_item_model.starts_with("_:"));
     let item_model_json = out.json(&resolve_id_to_path(mapped_item_model, "models", "json"));
     let mapped_sword_sprite = item_model_json["textures"]["layer0"].as_str().unwrap();
-    assert!(mapped_sword_sprite.starts_with("_:./"));
+    assert!(mapped_sword_sprite.starts_with("_:-/"));
     let sword_tex_path = resolve_sprite_via_atlas(&items_atlas, mapped_sword_sprite).unwrap();
     assert!(out.get(&sword_tex_path).is_some());
+    assert_eq!(
+        resolve_sprite_via_atlas(&blocks_atlas, mapped_sword_sprite).as_deref(),
+        Some(sword_tex_path.as_str())
+    );
 
     // 3. Font bitmap -> mapped font texture with .png preserved
     let font_json = out.json("assets/custom/font/hud.json");
@@ -1129,4 +1133,181 @@ fn test_pipeline_strip_unknown_fields_default_and_keep_unknown_fields_flag() {
 
     let eq_kept = out_kept.json("assets/custom/models/equipment/legacy_armor.json");
     assert_eq!(eq_kept["custom_eq_note"], "bench");
+}
+
+#[test]
+fn test_pipeline_rename_files_version_aware_item_atlas_compatibility() {
+    let _guard = GlobalStateGuard::new();
+
+    let item_png = make_png(8, 8, 81);
+    let legacy_pack = build_input_zip(
+        &[
+            (
+                "pack.mcmeta",
+                br#"{"pack":{"pack_format":46,"description":"1.21.4"}}"#,
+            ),
+            (
+                "assets/custom/items/wand.json",
+                br#"{"model":{"type":"minecraft:model","model":"custom:item/wand"}}"#,
+            ),
+            (
+                "assets/custom/models/item/wand.json",
+                br#"{"parent":"minecraft:item/generated","textures":{"layer0":"custom:item/wand"}}"#,
+            ),
+            ("assets/custom/textures/item/wand.png", &item_png),
+        ],
+        &[],
+    );
+
+    // 1. Targeted pre-1.21.11: item textures resolve through blocks.json and no items.json is emitted
+    let mut target_legacy_opts = Options::fast();
+    target_legacy_opts.rename_files = true;
+    target_legacy_opts.target_version = Some(MinecraftVersion::V1_21_4);
+    let (out_target_legacy, _, _) = run_pipeline(legacy_pack.clone(), &target_legacy_opts, &None);
+    assert!(out_target_legacy.get("assets/minecraft/atlases/items.json").is_none());
+    let blocks_atlas = out_target_legacy.json("assets/minecraft/atlases/blocks.json");
+    let item_json = out_target_legacy.json("assets/custom/items/wand.json");
+    let mapped_model = item_json["model"]["model"].as_str().unwrap();
+    let model_json = out_target_legacy.json(&resolve_id_to_path(mapped_model, "models", "json"));
+    let sprite = model_json["textures"]["layer0"].as_str().unwrap();
+    let resolved = resolve_sprite_via_atlas(&blocks_atlas, sprite)
+        .expect("pre-1.21.11 item sprite must resolve via blocks.json");
+    assert!(out_target_legacy.get(&resolved).is_some());
+
+    // 2. Untargeted pre-1.21.11 pack: item textures resolve through BOTH blocks.json and items.json
+    let mut untargeted_opts = Options::fast();
+    untargeted_opts.rename_files = true;
+    let (out_untargeted, _, _) = run_pipeline(legacy_pack, &untargeted_opts, &None);
+    let blocks_atlas = out_untargeted.json("assets/minecraft/atlases/blocks.json");
+    let items_atlas = out_untargeted.json("assets/minecraft/atlases/items.json");
+    let item_json = out_untargeted.json("assets/custom/items/wand.json");
+    let mapped_model = item_json["model"]["model"].as_str().unwrap();
+    let model_json = out_untargeted.json(&resolve_id_to_path(mapped_model, "models", "json"));
+    let sprite = model_json["textures"]["layer0"].as_str().unwrap();
+    let via_blocks = resolve_sprite_via_atlas(&blocks_atlas, sprite)
+        .expect("untargeted pre-1.21.11 item sprite must resolve via blocks.json");
+    let via_items = resolve_sprite_via_atlas(&items_atlas, sprite)
+        .expect("untargeted pre-1.21.11 item sprite must also resolve via items.json");
+    assert_eq!(via_blocks, via_items);
+    assert!(out_untargeted.get(&via_blocks).is_some());
+
+    // 3. Modern-only pack (min_format >= 75): items stay only in items.json, not duplicated in blocks.json
+    let modern_pack = build_input_zip(
+        &[
+            (
+                "pack.mcmeta",
+                br#"{"pack":{"min_format":75,"max_format":88,"description":"1.21.11+"}}"#,
+            ),
+            (
+                "assets/custom/items/wand.json",
+                br#"{"model":{"type":"minecraft:model","model":"custom:item/wand"}}"#,
+            ),
+            (
+                "assets/custom/models/item/wand.json",
+                br#"{"parent":"minecraft:item/generated","textures":{"layer0":"custom:item/wand"}}"#,
+            ),
+            ("assets/custom/textures/item/wand.png", &item_png),
+        ],
+        &[],
+    );
+    let (out_modern, _, _) = run_pipeline(modern_pack, &untargeted_opts, &None);
+    let modern_blocks = out_modern.json("assets/minecraft/atlases/blocks.json");
+    let modern_items = out_modern.json("assets/minecraft/atlases/items.json");
+    let item_json = out_modern.json("assets/custom/items/wand.json");
+    let mapped_model = item_json["model"]["model"].as_str().unwrap();
+    let model_json = out_modern.json(&resolve_id_to_path(mapped_model, "models", "json"));
+    let sprite = model_json["textures"]["layer0"].as_str().unwrap();
+    assert!(resolve_sprite_via_atlas(&modern_blocks, sprite).is_none());
+    let via_items = resolve_sprite_via_atlas(&modern_items, sprite)
+        .expect("1.21.11+ item sprite must resolve via items.json");
+    assert!(out_modern.get(&via_items).is_some());
+}
+
+#[test]
+fn test_pipeline_rename_files_updates_paletted_permutations_and_sprites() {
+    let _guard = GlobalStateGuard::new();
+
+    let base_png = make_png(8, 8, 82);
+    let key_png = make_png(4, 1, 83);
+    let gold_png = make_png(4, 1, 84);
+    let aqua_png = make_png(4, 1, 85);
+
+    let input_zip = build_input_zip(
+        &[
+            (
+                "pack.mcmeta",
+                br#"{"pack":{"pack_format":64,"description":"Paletted permutations"}}"#,
+            ),
+            (
+                "assets/minecraft/atlases/blocks.json",
+                br#"{
+                    "sources": [{
+                        "type": "paletted_permutations",
+                        "textures": ["atlasdemo:trim/base_crest"],
+                        "palette_key": "atlasdemo:palettes/key",
+                        "separator": "__",
+                        "permutations": {
+                            "gold": "atlasdemo:palettes/gold",
+                            "aqua": "atlasdemo:palettes/aqua"
+                        }
+                    }]
+                }"#,
+            ),
+            (
+                "assets/minecraft/blockstates/stone.json",
+                br#"{"variants":{"":{"model":"atlasdemo:block/crest"}}}"#,
+            ),
+            (
+                "assets/atlasdemo/models/block/crest.json",
+                br#"{
+                    "parent": "minecraft:block/cube",
+                    "textures": {
+                        "down": "atlasdemo:trim/base_crest__gold",
+                        "up": "atlasdemo:trim/base_crest__aqua"
+                    }
+                }"#,
+            ),
+            ("assets/atlasdemo/textures/trim/base_crest.png", &base_png),
+            ("assets/atlasdemo/textures/palettes/key.png", &key_png),
+            ("assets/atlasdemo/textures/palettes/gold.png", &gold_png),
+            ("assets/atlasdemo/textures/palettes/aqua.png", &aqua_png),
+        ],
+        &[],
+    );
+
+    let mut opts = Options::fast();
+    opts.rename_files = true;
+    let (out, logs, _) = run_pipeline(input_zip, &opts, &None);
+
+    assert!(
+        logs.iter().all(|l| !matches!(l.level, LogLevel::Warning | LogLevel::Error)),
+        "expected no warnings or errors for valid paletted_permutations pack, got: {logs:?}"
+    );
+
+    let blocks_atlas = out.json("assets/minecraft/atlases/blocks.json");
+    let paletted = blocks_atlas["sources"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["type"] == "paletted_permutations")
+        .expect("paletted_permutations source should remain in blocks atlas");
+
+    let tex_id = paletted["textures"][0].as_str().unwrap();
+    let key_id = paletted["palette_key"].as_str().unwrap();
+    let gold_id = paletted["permutations"]["gold"].as_str().unwrap();
+    let aqua_id = paletted["permutations"]["aqua"].as_str().unwrap();
+
+    for id in [tex_id, key_id, gold_id, aqua_id] {
+        assert!(id.starts_with("_:"), "expected relocated id, got '{id}'");
+        assert!(
+            out.get(&resolve_id_to_path(id, "textures", "png")).is_some(),
+            "relocated texture '{id}' missing from output ZIP"
+        );
+    }
+
+    let bs = out.json("assets/minecraft/blockstates/stone.json");
+    let mapped_model = bs["variants"][""]["model"].as_str().unwrap();
+    let model_json = out.json(&resolve_id_to_path(mapped_model, "models", "json"));
+    assert_eq!(model_json["textures"]["down"], format!("{tex_id}__gold"));
+    assert_eq!(model_json["textures"]["up"], format!("{tex_id}__aqua"));
 }

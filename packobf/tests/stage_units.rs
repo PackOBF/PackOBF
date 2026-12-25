@@ -377,29 +377,49 @@ fn test_usage_checker_unused_broken_builtins_and_atlas_aliases() {
     assert!(!messages.iter().any(|m| m.contains("dig/stone1")));
     assert_eq!(messages.len(), 6);
 
-    // Atlas sprite aliases and unstitch regions resolve cleanly without warnings
+    // Atlas sprite aliases, directory prefixes, unstitch regions, and paletted permutations
+    // resolve cleanly without false unused/broken warnings
     let atlas: Atlas = serde_json::from_str(
         r#"{
             "sources": [
+                {"type": "directory", "source": "custom_blocks", "prefix": "cblk/"},
                 {"type": "single", "resource": "custom:raw/logo", "sprite": "custom:ui/logo"},
                 {"type": "unstitch", "resource": "custom:raw/sheet", "regions": [
                     {"sprite": "custom:icon/star", "x": 0, "y": 0, "width": 8, "height": 8}
-                ]}
+                ]},
+                {
+                    "type": "paletted_permutations",
+                    "textures": ["custom:trim/crest"],
+                    "palette_key": "custom:palettes/key",
+                    "separator": "__",
+                    "permutations": {
+                        "gold": "custom:palettes/gold"
+                    }
+                }
             ]
         }"#,
     )
     .unwrap();
 
     let counter2 = IdUsageCounter::default();
+    counter2.increment_counter(Identifier::new("custom", "cblk/tile"), IdCategory::Texture);
     counter2.increment_counter(Identifier::new("custom", "ui/logo"), IdCategory::Texture);
     counter2.increment_counter(Identifier::new("custom", "icon/star"), IdCategory::Texture);
+    counter2.increment_counter(
+        Identifier::new("custom", "trim/crest__gold"),
+        IdCategory::Texture,
+    );
     set_id_usage_counter(counter2);
 
     check_usage(
         &log_tx,
         vec![
+            Identifier::new("custom", "custom_blocks/tile"),
             Identifier::new("custom", "raw/logo"),
             Identifier::new("custom", "raw/sheet"),
+            Identifier::new("custom", "trim/crest"),
+            Identifier::new("custom", "palettes/key"),
+            Identifier::new("custom", "palettes/gold"),
         ],
         vec![],
         vec![],

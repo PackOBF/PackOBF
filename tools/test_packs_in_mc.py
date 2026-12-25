@@ -107,7 +107,8 @@ MC_IGNORED_RE = re.compile(
     r"|OpenAL|ALC_|AL lib:|Error starting SoundSystem|Failed to initialize OpenAL|Failed to load sound library"
     r"|Failed to load userbanlist|Failed to load ipbanlist"
     r"|Unable to play empty soundEvent"
-    r"|Signature is missing from Property textures",
+    r"|Signature is missing from Property textures"
+    r"|X11:\s*Standard cursor shape unavailable",
     re.IGNORECASE,
 )
 
@@ -744,12 +745,18 @@ def analyze_minecraft_output(
 ) -> tuple[bool, list[str]]:
     """Inspect Minecraft client logs for resource-pack failures or asset errors."""
     issues: list[str] = []
+    pending_gl_error: list[str] = []
     saw_pack_reload = False
     pack_re = (
         re.compile(rf"Reloading ResourceManager:.*{re.escape(expected_pack_id)}")
         if expected_pack_id
         else MC_PACK_RELOADED_DEFAULT_RE
     )
+
+    def flush_pending_gl_error() -> None:
+        for gl_line in pending_gl_error:
+            issues.append(f"ERROR: {gl_line}")
+        pending_gl_error.clear()
 
     for raw_line in output.splitlines():
         line = strip_ansi(raw_line).strip()
@@ -760,6 +767,8 @@ def analyze_minecraft_output(
             saw_pack_reload = True
 
         if MC_IGNORED_RE.search(line):
+            if pending_gl_error and MC_ERROR_LEVEL_RE.search(line):
+                pending_gl_error.clear()
             continue
 
         if MC_FATAL_RE.search(line):
@@ -771,11 +780,21 @@ def analyze_minecraft_output(
             continue
 
         if MC_ERROR_LEVEL_RE.search(line):
+            if "########## GL ERROR ##########" in line:
+                flush_pending_gl_error()
+                pending_gl_error.append(line)
+                continue
+            if len(pending_gl_error) == 1 and line.partition("]:")[2].strip().startswith("@ "):
+                pending_gl_error.append(line)
+                continue
+            flush_pending_gl_error()
             issues.append(f"ERROR: {line}")
             continue
 
         if strict_warnings and MC_WARN_LEVEL_RE.search(line):
             issues.append(f"WARN: {line}")
+
+    flush_pending_gl_error()
 
     if returncode != 0:
         issues.insert(0, f"EXIT: Minecraft test runner exited with code {returncode}")

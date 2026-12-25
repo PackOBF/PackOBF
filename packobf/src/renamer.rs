@@ -2,9 +2,11 @@ use crate::minecraft::builtin_files;
 use crate::minecraft::builtin_files::AtlasType;
 use crate::process_runner::ProcessRunner;
 use crate::resource_pack::files::atlas::Atlas;
+use crate::resource_pack::files::pack_mcmeta::PackMcmeta;
 use crate::resource_pack::identifier::Identifier;
 use crate::resource_pack::mapping::{self, Mapping, TextureMappings};
 use crate::resource_pack::pack::{Asset, ResourcePack};
+use crate::version::{self, MinecraftVersion};
 use crate::{LogLevel, LogMessage, profile_scope};
 use itertools::Itertools;
 use std::collections::HashMap;
@@ -20,6 +22,38 @@ const BLOCKS_PREFIX: &str = "_/";
 const ITEMS_SOURCE: &str = "_";
 const ITEMS_SOURCE_PATH: &str = "_/";
 const ITEMS_PREFIX: &str = "-/";
+
+#[derive(Clone, Copy, Debug)]
+struct AtlasSupport {
+    /// Whether `assets/minecraft/atlases/items.json` should be used/emitted (MC 1.21.11+ or untargeted).
+    emit_items_atlas: bool,
+    /// Whether item textures (when `emit_items_atlas` is true) must also be exposed in `blocks.json`
+    /// so MC 1.21.1-1.21.10 clients (which have no `items.json`) can resolve them.
+    include_items_in_blocks: bool,
+}
+
+impl AtlasSupport {
+    fn for_pack(pack: &ResourcePack) -> Self {
+        let target = version::get_version();
+        let items_atlas_min = MinecraftVersion::V1_21_11 as u8;
+        if target == 0 {
+            let supports_pre_1_21_11 = pack
+                .pack_mcmeta
+                .as_ref()
+                .and_then(PackMcmeta::format_range)
+                .is_none_or(|(min_fmt, _)| min_fmt < i32::from(items_atlas_min));
+            Self {
+                emit_items_atlas: true,
+                include_items_in_blocks: supports_pre_1_21_11,
+            }
+        } else {
+            Self {
+                emit_items_atlas: target >= items_atlas_min,
+                include_items_in_blocks: false,
+            }
+        }
+    }
+}
 
 macro_rules! generate_mappings {
     ($asset:path, $category:expr, $pack:expr, $id_counter:expr, $mapping:expr, $is_in_vanilla:expr) => {
@@ -69,6 +103,7 @@ pub fn rename_files(
 ) {
     profile_scope!(std::any::type_name_of_val(&rename_files));
     let id_counter = &mapping::get_id_usage_counter();
+    let atlas_support = AtlasSupport::for_pack(pack);
     rename_overlays(pack, &mut mapping.overlay_mappings);
 
     process_runner.install(|| {
@@ -81,10 +116,16 @@ pub fn rename_files(
                 profile_scope!("generate_model_mappings");
                 generate_mappings!(Asset::Model, mapping::IdCategory::Model, &pack, id_counter, &mut mapping.model_mappings, builtin_files::is_in_models);
             });
-            generate_texture_mappings(logger, pack, id_counter, &mut mapping.texture_mappings);
+            generate_texture_mappings(
+                logger,
+                pack,
+                id_counter,
+                &mut mapping.texture_mappings,
+                atlas_support,
+            );
         });
     });
-    rebuild_atlases(pack, &mapping.texture_mappings);
+    rebuild_atlases(pack, &mapping.texture_mappings, atlas_support);
 }
 
 fn rename_overlays(pack: &mut ResourcePack, mapping: &mut HashMap<String, String>) {
@@ -113,6 +154,7 @@ fn generate_texture_mappings(
     pack: &ResourcePack,
     id_counter: &mapping::IdUsageCounter,
     mappings: &mut TextureMappings,
+    atlas_support: AtlasSupport,
 ) {
     profile_scope!(std::any::type_name_of_val(&generate_texture_mappings));
     let mut textures: Vec<&Identifier> = pack.assets
@@ -147,49 +189,86 @@ fn generate_texture_mappings(
     let font_textures: Vec<String> = std::iter::from_fn(|| id_counter.font_textures.pop()).collect();
 
     for texture in textures {
+        if mappings.assets_mapping.contains_key(texture) {
+            continue;
+        }
         let texture_id = texture.to_string();
-        let mut in_items = false;
-        let mut in_blocks = false;
+        let mut in_items_direct = false;
+        let mut in_blocks_direct = false;
+        let mut in_indirect_atlas = false;
+        let mut in_other_atlas = false;
         let in_font = font_textures.contains(&texture_id);
         let mut aliases = Vec::new();
+        let mut paletted_suffixes = Vec::new();
 
         for asset in &pack.assets {
             if let Asset::Atlas(asset) = asset {
-                let sprites = asset.get_sprites(texture);
-                if sprites.is_empty() {
-                    continue;
-                }
                 match asset.atlas_type {
-                    AtlasType::Blocks => in_blocks = true,
-                    AtlasType::Items => in_items = true,
-                    _ => continue,
+                    AtlasType::Blocks => {
+                        let direct = asset.get_direct_sprites(texture);
+                        if !direct.is_empty() {
+                            in_blocks_direct = true;
+                            aliases.extend(direct);
+                        }
+                        if asset.uses_indirect_texture(texture) {
+                            in_indirect_atlas = true;
+                            paletted_suffixes
+                                .extend(asset.get_paletted_permutation_suffixes(texture));
+                        }
+                    }
+                    AtlasType::Items => {
+                        let direct = asset.get_direct_sprites(texture);
+                        if !direct.is_empty() {
+                            if atlas_support.emit_items_atlas {
+                                in_items_direct = true;
+                            } else {
+                                in_blocks_direct = true;
+                            }
+                            aliases.extend(direct);
+                        }
+                        if asset.uses_indirect_texture(texture) {
+                            in_indirect_atlas = true;
+                            paletted_suffixes
+                                .extend(asset.get_paletted_permutation_suffixes(texture));
+                        }
+                    }
+                    _ => {
+                        if asset.references_texture(texture) {
+                            in_other_atlas = true;
+                        }
+                    }
                 }
-                aliases.extend(asset.get_direct_sprites(texture));
             }
+        }
+        if in_other_atlas {
+            continue;
         }
         match builtin_files::get_atlas(texture.path.as_str()) {
             Some(AtlasType::Blocks) => {
-                in_blocks = true;
+                in_blocks_direct = true;
             }
             Some(AtlasType::Items) => {
-                in_items = true;
+                if atlas_support.emit_items_atlas {
+                    in_items_direct = true;
+                } else {
+                    in_blocks_direct = true;
+                }
             }
             _ => {}
         }
-        let (asset_prefix, reference_prefix) = if in_blocks {
-            if in_items {
+        let (asset_prefix, reference_prefix) = if in_blocks_direct {
+            if in_items_direct {
                 let _ = logger.send(LogMessage {
                     level: LogLevel::Warning,
                     message: format!(
-                        "'{}' is both in blocks and items atlas. Using blocks atlas.",
-                        texture_id
+                        "'{texture_id}' is both in blocks and items atlas. Using blocks atlas.",
                     ),
                 });
             }
             (BLOCKS_SOURCE_PATH, BLOCKS_PREFIX)
-        } else if in_items {
+        } else if in_items_direct {
             (ITEMS_SOURCE_PATH, ITEMS_PREFIX)
-        } else if in_font {
+        } else if in_font || in_indirect_atlas {
             ("", "")
         } else {
             continue;
@@ -197,11 +276,23 @@ fn generate_texture_mappings(
         let count = per_folder_count.entry(asset_prefix.to_string()).or_insert(0);
 
         let name = generate_short_name(*count, true);
-        mappings.assets_mapping.insert(texture.clone(), Identifier::new("_", format!("{asset_prefix}{name}")));
+        let relocated = Identifier::new("_", format!("{asset_prefix}{name}"));
+        mappings.assets_mapping.insert(texture.clone(), relocated.clone());
 
-        mappings.refenrence_mappings.insert(texture_id, format!("_:{reference_prefix}{name}"));
-        for alias in aliases {
-            mappings.refenrence_mappings.insert(alias.to_string(), format!("_:{reference_prefix}{name}"));
+        if in_blocks_direct || in_items_direct || in_font {
+            mappings
+                .refenrence_mappings
+                .insert(texture_id, format!("_:{reference_prefix}{name}"));
+            for alias in aliases {
+                mappings
+                    .refenrence_mappings
+                    .insert(alias.to_string(), format!("_:{reference_prefix}{name}"));
+            }
+        }
+        for (orig_sprite, suffix) in paletted_suffixes {
+            mappings
+                .refenrence_mappings
+                .insert(orig_sprite.to_string(), format!("_:{}{suffix}", relocated.path));
         }
         *count += 1;
     }
@@ -229,13 +320,33 @@ fn texture_usage(
         .fold(direct, usize::saturating_add)
 }
 
-fn rebuild_atlases(pack: &mut ResourcePack, mappings: &TextureMappings) {
+fn rebuild_atlases(
+    pack: &mut ResourcePack,
+    mappings: &TextureMappings,
+    atlas_support: AtlasSupport,
+) {
     profile_scope!(std::any::type_name_of_val(&rebuild_atlases));
-    for (atlas_type, source, asset_prefix, sprite_prefix) in [
-        (AtlasType::Blocks, BLOCKS_SOURCE, BLOCKS_SOURCE_PATH, BLOCKS_PREFIX),
-        (AtlasType::Items, ITEMS_SOURCE, ITEMS_SOURCE_PATH, ITEMS_PREFIX),
-    ] {
+    let mut specs = vec![(
+        AtlasType::Blocks,
+        BLOCKS_SOURCE,
+        BLOCKS_SOURCE_PATH,
+        BLOCKS_PREFIX,
+    )];
+    if atlas_support.emit_items_atlas {
+        specs.push((
+            AtlasType::Items,
+            ITEMS_SOURCE,
+            ITEMS_SOURCE_PATH,
+            ITEMS_PREFIX,
+        ));
+    }
+
+    for (atlas_type, source, asset_prefix, sprite_prefix) in specs {
+        let extra_items_dir =
+            atlas_type == AtlasType::Blocks && atlas_support.include_items_in_blocks;
         let directory = || vanilla_mcdoc_rs::SpriteSource::directory(source, sprite_prefix);
+        let items_directory =
+            || vanilla_mcdoc_rs::SpriteSource::directory(ITEMS_SOURCE, ITEMS_PREFIX);
         let mut base_exists = false;
         for asset in &mut pack.assets {
             let Asset::Atlas(atlas) = asset else {
@@ -278,16 +389,47 @@ fn rebuild_atlases(pack: &mut ResourcePack, mappings: &TextureMappings) {
                     }
                     true
                 }
+                vanilla_mcdoc_rs::SpriteSource::PalettedPermutations {
+                    textures,
+                    palette_key,
+                    permutations,
+                    ..
+                } => {
+                    for tex in textures.iter_mut() {
+                        let tex_id = Identifier::from(&*tex);
+                        if let Some(relocated) = mappings.assets_mapping.get(&tex_id) {
+                            *tex = vanilla_mcdoc_rs::Identifier::from(relocated);
+                        }
+                    }
+                    let key_id = Identifier::from(&*palette_key);
+                    if let Some(relocated) = mappings.assets_mapping.get(&key_id) {
+                        *palette_key = vanilla_mcdoc_rs::Identifier::from(relocated);
+                    }
+                    for palette in permutations.values_mut() {
+                        let palette_id = Identifier::from(&*palette);
+                        if let Some(relocated) = mappings.assets_mapping.get(&palette_id) {
+                            *palette = vanilla_mcdoc_rs::Identifier::from(relocated);
+                        }
+                    }
+                    true
+                }
                 _ => true,
             });
             atlas.json.sources.push(directory());
+            if extra_items_dir {
+                atlas.json.sources.push(items_directory());
+            }
         }
 
         if !base_exists {
+            let mut sources = vec![directory()];
+            if extra_items_dir {
+                sources.push(items_directory());
+            }
             pack.assets.push(Asset::Atlas(Atlas {
                 overlay: String::new(),
                 json: vanilla_mcdoc_rs::Atlas {
-                    sources: vec![directory()],
+                    sources,
                     extra: serde_json::Map::new(),
                 },
                 atlas_type,

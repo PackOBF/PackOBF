@@ -40,15 +40,21 @@ pub fn check_usage(
             |t, ids_referenced| {
                 ids_referenced.contains(t)
                     || atlases.iter().any(|atlas| {
-                        atlas.get_sprites(t).iter().any(|sprite| {
-                            ids_referenced.contains(sprite)
-                        })
+                        atlas
+                            .get_sprites(t)
+                            .iter()
+                            .any(|sprite| ids_referenced.contains(sprite))
+                            || atlas.uses_palette_texture(t, ids_referenced)
                     })
             },
             |id| {
                 textures.contains(id)
                     || atlases.iter().any(|atlas| {
                         atlas.has_declared_sprite(id)
+                            || atlas.get_identifier(id).is_some_and(|tex_id| {
+                                textures.contains(&tex_id)
+                                    || builtin_files::is_in_textures(&tex_id.to_string())
+                            })
                     })
             },
         ));

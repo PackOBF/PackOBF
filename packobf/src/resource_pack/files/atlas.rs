@@ -76,4 +76,97 @@ impl Atlas {
         self.json
             .has_declared_sprite(&vanilla_mcdoc_rs::Identifier::from(sprite_id))
     }
+
+    pub fn uses_indirect_texture(&self, texture_id: &Identifier) -> bool {
+        let target = vanilla_mcdoc_rs::Identifier::from(texture_id);
+        self.json.sources.iter().any(|source| match source {
+            vanilla_mcdoc_rs::SpriteSource::Unstitch { resource, .. } => resource == &target,
+            vanilla_mcdoc_rs::SpriteSource::PalettedPermutations {
+                textures,
+                palette_key,
+                permutations,
+                ..
+            } => {
+                textures.contains(&target)
+                    || palette_key == &target
+                    || permutations.values().any(|palette| palette == &target)
+            }
+            _ => false,
+        })
+    }
+
+    pub fn references_texture(&self, texture_id: &Identifier) -> bool {
+        !self.get_sprites(texture_id).is_empty() || self.uses_indirect_texture(texture_id)
+    }
+
+    pub fn get_paletted_permutation_suffixes(
+        &self,
+        texture_id: &Identifier,
+    ) -> Vec<(Identifier, String)> {
+        let target = vanilla_mcdoc_rs::Identifier::from(texture_id);
+        let mut out = Vec::new();
+        for source in &self.json.sources {
+            if let vanilla_mcdoc_rs::SpriteSource::PalettedPermutations {
+                textures,
+                permutations,
+                separator,
+                ..
+            } = source
+                && textures.contains(&target)
+            {
+                let sep = separator.as_deref().unwrap_or("_");
+                for permutation in permutations.keys() {
+                    let suffix = format!("{sep}{permutation}");
+                    let sprite = Identifier::new(
+                        texture_id.namespace.clone(),
+                        format!("{}{suffix}", texture_id.path),
+                    );
+                    out.push((sprite, suffix));
+                }
+            }
+        }
+        out
+    }
+
+    pub fn uses_palette_texture(
+        &self,
+        texture_id: &Identifier,
+        referenced_sprites: &std::collections::HashSet<Identifier>,
+    ) -> bool {
+        let target = vanilla_mcdoc_rs::Identifier::from(texture_id);
+        self.json.sources.iter().any(|source| {
+            let vanilla_mcdoc_rs::SpriteSource::PalettedPermutations {
+                textures,
+                palette_key,
+                permutations,
+                separator,
+                ..
+            } = source
+            else {
+                return false;
+            };
+            let sep = separator.as_deref().unwrap_or("_");
+            if palette_key == &target
+                && textures.iter().any(|tex| {
+                    permutations.keys().any(|perm| {
+                        referenced_sprites.contains(&Identifier::new(
+                            tex.namespace.clone(),
+                            format!("{}{sep}{perm}", tex.path),
+                        ))
+                    })
+                })
+            {
+                return true;
+            }
+            permutations.iter().any(|(perm, palette)| {
+                palette == &target
+                    && textures.iter().any(|tex| {
+                        referenced_sprites.contains(&Identifier::new(
+                            tex.namespace.clone(),
+                            format!("{}{sep}{perm}", tex.path),
+                        ))
+                    })
+            })
+        })
+    }
 }
