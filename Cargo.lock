@@ -1305,7 +1305,7 @@ dependencies = [
 
 [[package]]
 name = "packobf"
-version = "1.0.0-beta.2"
+version = "1.0.0-beta.3"
 dependencies = [
  "arc-swap",
  "byteorder",
@@ -1335,7 +1335,7 @@ dependencies = [
 
 [[package]]
 name = "packobf_cli"
-version = "1.0.0-beta.2"
+version = "1.0.0-beta.3"
 dependencies = [
  "clap",
  "console",
@@ -1346,7 +1346,7 @@ dependencies = [
 
 [[package]]
 name = "packobf_gui"
-version = "1.0.0-beta.2"
+version = "1.0.0-beta.3"
 dependencies = [
  "gtk4",
  "libadwaita",
@@ -1356,7 +1356,7 @@ dependencies = [
 
 [[package]]
 name = "packobf_web"
-version = "1.0.0-beta.2"
+version = "1.0.0-beta.3"
 dependencies = [
  "console_error_panic_hook",
  "getrandom 0.2.17",
@@ -1631,7 +1631,7 @@ dependencies = [
 
 [[package]]
 name = "rust"
-version = "1.0.0-beta.2"
+version = "1.0.0-beta.3"
 dependencies = [
  "jni",
  "packobf",
