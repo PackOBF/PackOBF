@@ -54,6 +54,18 @@ class FixtureTests(unittest.TestCase):
                 self.assertIn(b"layout(location = 0) in", shader)
                 self.assertIn(b"layout(location = 0) out", shader)
 
+    def test_26_4_recipe_and_patch_alias(self):
+        pack = generator._recipe_23_features_26_4(42)
+        meta = json.loads(pack.files["pack.mcmeta"])
+        self.assertEqual(meta["pack"]["min_format"], [104, 0])
+        self.assertEqual(meta["pack"]["max_format"], [104, 0])
+        self.assertEqual(pack.mc_versions, ["26.4.1"])
+        shader = pack.files["assets/minecraft/shaders/core/gui.fsh"]
+        self.assertIn(b"#include <minecraft:dynamictransforms.glsl>", shader)
+        self.assertNotIn(b"#moj_import", shader)
+        self.assertIn("assets/minecraft/models/block/polished_calcite.json", pack.files)
+        self.assertIn("assets/minecraft/sounds/block/blue_ice/break1.ogg", pack.files)
+
     def test_multi_version_coverage_matches_zip_metadata(self):
         with tempfile.TemporaryDirectory() as tmp:
             for pack, expected_count in [
@@ -135,6 +147,13 @@ class RunnerTests(unittest.TestCase):
         self.assertFalse(pack.supports("1.21.7"))
         self.assertFalse(pack.supports("unknown"))
         self.assertEqual(runner.resolve_profile_args("target", "1.21.2", [])[-1], "v1-21-2")
+
+        pack_26_4 = runner.PackInfo("v264", self.pack, ["26.4.1"], "26.4.1")
+        self.assertTrue(pack_26_4.supports("26.4"))
+        self.assertTrue(pack_26_4.supports("26.4.1"))
+        self.assertFalse(pack_26_4.supports("26.3"))
+        self.assertEqual(runner.resolve_profile_args("target", "26.4", [])[-1], "v26-4")
+        self.assertEqual(runner.resolve_profile_args("target", "26.4.1", [])[-1], "v26-4")
 
     def test_preset_does_not_conflict_with_auto_threads(self):
         for flags in (["-p", "best"], ["-p", "ultra"], ["--preset=normal"], ["-pfast"], ["--num-threads=3"], ["-n4"], ["-c", "fast"]):

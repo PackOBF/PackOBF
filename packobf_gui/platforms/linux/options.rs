@@ -97,6 +97,7 @@ impl Controls {
                 ("26.1", Some(MinecraftVersion::V26_1)),
                 ("26.2", Some(MinecraftVersion::V26_2)),
                 ("26.3", Some(MinecraftVersion::V26_3)),
+                ("26.4", Some(MinecraftVersion::V26_4)),
             ],
             0,
         );

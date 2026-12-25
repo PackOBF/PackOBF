@@ -245,7 +245,7 @@ pub fn optimize_shaders(
             log(
                 Info,
                 format!(
-                    "Shaders: overlay '{}' also applies outside 1.21.1-26.3; its shaders are only checked for supported versions",
+                    "Shaders: overlay '{}' also applies outside 1.21.1-26.4; its shaders are only checked for supported versions",
                     overlay.directory
                 ),
             );

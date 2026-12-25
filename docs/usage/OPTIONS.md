@@ -45,7 +45,7 @@ The values match mcglsl's modes: lossless minification, or obfuscation with one 
 Shaders are processed as overrides of vanilla shaders, using the vanilla shader metadata that mcglsl embeds for every
 supported version. Shared includes, files imported by vanilla shaders, and shaders whose rewrite cannot be proven safe
 are kept unchanged; the log says why. With `target_version`, shaders are processed for that version. Without it, a
-shader is rewritten only when all versions from 1.21.1 to 26.3 produce the same output.
+shader is rewritten only when all versions from 1.21.1 to 26.4 produce the same output.
 
 Shaders in overlays are supported. For each version, PackOBF processes the shaders that version actually loads: the
 base files plus the overlays active for it, in priority order. A file is rewritten only if every version that loads it

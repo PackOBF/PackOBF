@@ -17,6 +17,7 @@ pub enum MinecraftVersion {
     V26_1 = 84,
     V26_2 = 88,
     V26_3 = 97,
+    V26_4 = 104,
 }
 
 impl MinecraftVersion {
@@ -33,6 +34,7 @@ impl MinecraftVersion {
             84 => Some(Self::V26_1),
             88 => Some(Self::V26_2),
             97 => Some(Self::V26_3),
+            104 => Some(Self::V26_4),
             _ => None,
         }
     }
@@ -50,6 +52,7 @@ impl MinecraftVersion {
             Self::V26_1 => vanilla_mcdoc_rs::McVersion::new(&[26, 1]),
             Self::V26_2 => vanilla_mcdoc_rs::McVersion::new(&[26, 2]),
             Self::V26_3 => vanilla_mcdoc_rs::McVersion::new(&[26, 3]),
+            Self::V26_4 => vanilla_mcdoc_rs::McVersion::new(&[26, 4]),
         }
     }
 }

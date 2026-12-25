@@ -13,8 +13,8 @@
         alt="Maven Central"
     ></a>
     <a href="#compatibility"><img
-        src="https://img.shields.io/badge/Minecraft-1.21.1%20--%2026.3-3189ff?style=flat&labelColor=1e293b"
-        alt="Minecraft 1.21.1 to 26.3"
+        src="https://img.shields.io/badge/Minecraft-1.21.1%20--%2026.4.1-3189ff?style=flat&labelColor=1e293b"
+        alt="Minecraft 1.21.1 to 26.4.1"
     ></a>
     <a href="https://github.com/PackOBF/PackOBF/actions/workflows/build.yml"><img
         src="https://img.shields.io/github/actions/workflow/status/PackOBF/PackOBF/build.yml?branch=main&style=flat&color=3189ff&labelColor=1e293b&logo=githubactions&logoColor=white"
@@ -123,7 +123,7 @@ Options:
   -b, --block-unzipping
   -C, --corrupt-png-files
   -n, --num-threads <NUM_THREADS>
-  -t, --target-version <TARGET_VERSION>          [possible values: v1-21-1, v1-21-2, v1-21-4, v1-21-5, v1-21-6, v1-21-7, v1-21-9, v1-21-11, v26-1, v26-2, v26-3]
+  -t, --target-version <TARGET_VERSION>          [possible values: v1-21-1, v1-21-2, v1-21-4, v1-21-5, v1-21-6, v1-21-7, v1-21-9, v1-21-11, v26-1, v26-2, v26-3, v26-4]
   -R, --raw-json
   -k, --keep-unknown-fields
   -h, --help                                     Print help (see more with '--help')
@@ -147,9 +147,9 @@ limitations, the web build is slower and omits some features compared to the nat
 
 | Target                  | Supported                                                                                               |
 |-------------------------|---------------------------------------------------------------------------------------------------------|
-| Minecraft: Java Edition | `1.21.1`, `1.21.2`, `1.21.4`, `1.21.5`, `1.21.6`, `1.21.7`, `1.21.9`, `1.21.11`, `26.1`, `26.2`, `26.3` |
+| Minecraft: Java Edition | `1.21.1`, `1.21.2`, `1.21.4`, `1.21.5`, `1.21.6`, `1.21.7`, `1.21.9`, `1.21.11`, `26.1`, `26.2`, `26.3`, `26.4.1` |
 | CLI binaries            | Linux (`x86_64` GNU/musl, `aarch64`), macOS (`x86_64`, `aarch64`), Windows (`x86_64`, `aarch64`)        |
-| Desktop GUI             | Linux (`x86_64`), macOS 15+ (`x86_64`, `aarch64`), Windows 10 1809+ (`x86_64`)                          |
+| Desktop GUI             | Linux (`x86_64`, GTK 4.10+, `libadwaita` 1.5+), macOS 15+ (`x86_64`, `aarch64`), Windows 10 1809+ (`x86_64`)                          |
 | Java library            | Java 8+ with native JNI libraries for Linux, macOS, and Windows (`x86_64` and `aarch64`)                |
 
 ## Library usage

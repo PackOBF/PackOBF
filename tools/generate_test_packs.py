@@ -2,7 +2,7 @@
 """Generate a diverse suite of valid Minecraft resource pack ZIPs for testing PackOBF.
 
 Produces deterministic, valid Minecraft resource packs spanning:
-- All Minecraft versions supported by PackOBF (1.21.1 through 26.3) and multi-version ranges
+- All Minecraft versions supported by PackOBF (1.21.1 through 26.4.1) and multi-version ranges
 - Wide variety of archive sizes (tiny ~1 KB to multi-megabyte HD packs)
 - Legacy, modern, stacked, and cross-version overlays
 - All PackOBF-handled asset types: blockstates (variants + multipart), models (parents,
@@ -2117,6 +2117,65 @@ def _recipe_22_large_multi_version_26_1_to_26_3(seed: int, size_scale: float = 1
     return p
 
 
+def _recipe_23_features_26_4(seed: int) -> PackBuilder:
+    p = PackBuilder(
+        name="23_features_26_4",
+        size_tier="small",
+        description="26.4 / 26.4.1 pack using modern format 104, 26.4 vanilla overrides, TextureMaterial, shade_direction_override, and GLSL 330 #include gui.fsh",
+        min_format=104,
+        max_format=104,
+    )
+    p.add_json("pack.mcmeta", build_pack_mcmeta("26.4 / 26.4.1 features pack", 104, 104))
+    p.add_pack_png(seed + 23)
+
+    # 26.4 vanilla block model + texture override (must keep minecraft: path when renamed)
+    p.add_bytes("assets/minecraft/textures/block/polished_calcite.png", make_png(16, 16, seed=seed + 800))
+    p.add_json(
+        "assets/minecraft/models/block/polished_calcite.json",
+        {"parent": "minecraft:block/cube_all", "textures": {"all": "minecraft:block/polished_calcite"}},
+    )
+
+    # Custom block using 26.3+ shade_direction_override + TextureMaterial bound to a 26.4 vanilla block
+    p.add_bytes(
+        "assets/v264/textures/block/glacier.png",
+        make_png(16, 16, seed=seed + 801, alpha_mode="translucent"),
+    )
+    p.add_json(
+        "assets/v264/models/block/glacier.json",
+        {
+            "parent": "minecraft:block/block",
+            "textures": {
+                "all": {"sprite": "v264:block/glacier", "force_translucent": True},
+                "particle": "v264:block/glacier",
+            },
+            "elements": [
+                {
+                    "from": [1, 1, 1],
+                    "to": [15, 15, 15],
+                    "shade_direction_override": "up",
+                    "faces": {
+                        d: {"texture": "#all"} for d in ("north", "south", "east", "west", "up", "down")
+                    },
+                }
+            ],
+        },
+    )
+    p.bind_block_models("chiseled_packed_ice", ["v264:block/glacier"], allow_z_rotation=True)
+
+    items = [p.add_item_generated("v264", f"shard_{i}", seed=seed + 805 + i, add_display_on_shelf=True) for i in range(3)]
+    p.bind_item_models("ice_crystal", items, oversized_in_gui=True, swap_animation_scale=1.15)
+
+    # Sound suite + 26.4 vanilla sound override
+    p.add_sound_suite("v264", count=3, seed=seed + 23)
+    p.add_bytes("assets/minecraft/sounds/block/blue_ice/break1.ogg", make_ogg("mono_short", serial=seed + 820))
+
+    p.add_text("assets/custom/shaders/include/color_math.glsl", make_shader_include("custom"))
+    sh_path, sh_src = make_gui_fsh(104)
+    p.add_text(sh_path, sh_src)
+    p.features.update(["shaders", "shade_direction_override", "texture_material", "vanilla_override"])
+    return p
+
+
 # ---------------------------------------------------------------------------
 # Randomized valid resource pack synthesizer (--extra-random N)
 # ---------------------------------------------------------------------------
@@ -2285,6 +2344,7 @@ NAMED_RECIPES: list[tuple[str, Callable[..., PackBuilder]]] = [
     ("20_high_asset_count_renamer_stress_26_2", _recipe_20_high_asset_count_renamer_stress_26_2),
     ("21_large_hd_textures_26_2", _recipe_21_large_hd_textures_26_2),
     ("22_large_multi_version_26_1_to_26_3", _recipe_22_large_multi_version_26_1_to_26_3),
+    ("23_features_26_4", _recipe_23_features_26_4),
 ]
 
 

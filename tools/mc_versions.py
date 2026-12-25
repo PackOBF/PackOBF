@@ -24,6 +24,7 @@ VERSIONS: dict[str, McVersionSpec] = {
     "26.1": McVersionSpec("26.1", 84, "v26-1", aliases=("26.1.1", "26.1.2")),
     "26.2": McVersionSpec("26.2", 88, "v26-2"),
     "26.3": McVersionSpec("26.3", 97, "v26-3", minor=1),
+    "26.4.1": McVersionSpec("26.4.1", 104, "v26-4", aliases=("26.4",)),
 }
 
 FORMAT_TO_VERSION: dict[int, McVersionSpec] = {v.pack_format: v for v in VERSIONS.values()}

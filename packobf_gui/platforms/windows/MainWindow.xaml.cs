@@ -28,6 +28,7 @@ public sealed partial class MainWindow : Window
         new("26.1", 84),
         new("26.2", 88),
         new("26.3", 97),
+        new("26.4", 104),
     ];
 
     private readonly Optimizer optimizer = new();

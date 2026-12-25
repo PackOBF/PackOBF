@@ -431,7 +431,7 @@ def detect_versions_from_zip(zip_path: Path) -> list[str]:
         doc = json.loads(raw.decode("utf-8"))
         pack = doc.get("pack", {})
     except Exception:
-        return ["26.2"]
+        return ["26.4.1"]
 
     min_fmt = _parse_fmt_val(pack.get("min_format"))
     max_fmt = _parse_fmt_val(pack.get("max_format"))
@@ -452,7 +452,7 @@ def detect_versions_from_zip(zip_path: Path) -> list[str]:
             min_fmt = max_fmt = pf
 
     if min_fmt is None or max_fmt is None:
-        return ["26.2"]
+        return ["26.4.1"]
 
     matched = versions_in_range(min_fmt, max_fmt)
     if matched:
@@ -1637,7 +1637,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--mc-versions",
         default="",
-        help="comma-separated Minecraft versions to test (filters packs to those compatible with these versions, e.g. '26.2')",
+        help="comma-separated Minecraft versions to test (filters packs to those compatible with these versions, e.g. '26.4.1')",
     )
     parser.add_argument(
         "--all-versions",

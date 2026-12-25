@@ -239,7 +239,7 @@ mod tests {
         settings.compression = 0;
         settings.shader_compression = 3;
         settings.sound_quality = 12;
-        settings.target_version = 97;
+        settings.target_version = 104;
         settings.raw_json = 1;
         settings.keep_unknown_fields = 1;
         settings.worker_threads = 256;
@@ -250,7 +250,7 @@ mod tests {
             ShaderCompression::Balanced
         );
         assert_eq!(options.sound_quality, SoundQuality::Ten);
-        assert_eq!(options.target_version, Some(MinecraftVersion::V26_3));
+        assert_eq!(options.target_version, Some(MinecraftVersion::V26_4));
         assert!(options.raw_json);
         assert!(options.keep_unknown_fields);
         assert_eq!(options.num_threads, Some(256));

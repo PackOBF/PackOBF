@@ -4,7 +4,7 @@ Python scripts for generating diverse valid Minecraft resource packs, processing
 
 ## Contents
 
-- `generate_test_packs.py` — Generates a suite of 22+ valid Minecraft resource pack ZIPs covering different sizes (tiny to multi-MB HD), Minecraft versions (`1.21.1` through `26.3` + multi-version ranges), overlays (legacy, modern, stacked, cross-boundary), and features (blockstates/multipart, models, item definitions, all 5 atlas source types, fonts, Ogg Vorbis sounds, languages, animated textures, PNG color types, vanilla core shaders with `#moj_import` or `#include`, resource filters, deduplication, and renamer wraparound). Uses only the Python standard library.
+- `generate_test_packs.py` — Generates a suite of 23+ valid Minecraft resource pack ZIPs covering different sizes (tiny to multi-MB HD), Minecraft versions (`1.21.1` through `26.4.1` + multi-version ranges), overlays (legacy, modern, stacked, cross-boundary), and features (blockstates/multipart, models, item definitions, all 5 atlas source types, fonts, Ogg Vorbis sounds, languages, animated textures, PNG color types, vanilla core shaders with `#moj_import` or `#include`, resource filters, deduplication, and renamer wraparound). Uses only the Python standard library.
 - `test_packs_in_mc.py` — Runs `packobf_cli` in parallel (with per-pack cache reuse and canonical ZIP deduplication) and verifies packs concurrently in Minecraft via persistent hot-reload workers (`mc-test-resource-pack/PackReloadAgent.java`, falling back automatically to isolated one-shot launches).
 - `mc-test-resource-pack/script.py` — Launches vanilla Minecraft with a single resource pack ZIP and prints resource-pack load logs (also provides `--prepare-only` for one-time version/JDK setup).
 - `mc-test-resource-pack/PackReloadAgent.java` — Zero-dependency JVM agent compiled once with the bundled Temurin JDK to hot-reload packs inside a running Minecraft client.
@@ -20,7 +20,7 @@ python3 tools/generate_test_packs.py
 ```
 
 Useful options:
-- `--extra-random 10` — Synthesize 10 additional randomized valid packs on top of the 22 named packs.
+- `--extra-random 10` — Synthesize 10 additional randomized valid packs on top of the 23 named packs.
 - `--size-scale 2.0` — Scale up the large HD packs for heavier stress testing.
 - `--filter overlay` — Generate only named packs matching a substring.
 - `--list` — List available named pack recipes.

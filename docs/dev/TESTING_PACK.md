@@ -15,7 +15,7 @@ The script waits for Minecraft to load the selected pack and create the block at
 
 ## Generating a suite of valid test resource packs
 
-[`tools/generate_test_packs.py`](/tools/generate_test_packs.py) generates a deterministic suite of 22 valid synthetic Minecraft resource pack ZIPs (plus a `manifest.json`) into `tools/generated_packs/` using only the Python standard library (no Pillow or FFmpeg required):
+[`tools/generate_test_packs.py`](/tools/generate_test_packs.py) generates a deterministic suite of 23 valid synthetic Minecraft resource pack ZIPs (plus a `manifest.json`) into `tools/generated_packs/` using only the Python standard library (no Pillow or FFmpeg required):
 
 ```bash
 python3 tools/generate_test_packs.py
@@ -23,12 +23,12 @@ python3 tools/generate_test_packs.py
 
 The generated packs vary across:
 - **Sizes:** tiny (~1 KB) to multi-MB HD packs (up to 512×512 textures, scalable via `--size-scale`).
-- **Minecraft versions:** all versions supported by PackOBF (`1.21.1` through `26.3`), plus legacy, modern, and cross-boundary multi-version packs.
+- **Minecraft versions:** all versions supported by PackOBF (`1.21.1` through `26.4.1`), plus legacy, modern, and cross-boundary multi-version packs.
 - **Overlays:** legacy `formats` (`int`, `list`, `object`), modern `min_format`/`max_format` (`int` and `[major, minor]`), stacked overlays, and cross-version overlays. Vanilla requires a single directory name for each overlay.
-- **Features:** blockstates (`variants`, weighted lists, `z` rotation, `multipart` with `OR`/`AND`), models (parent chains, custom elements, rotations, legacy `overrides`, `light_emission`, `TextureMaterial`, `shade_direction_override`, `on_shelf`), item definitions (`model`/tints, `composite`, `condition`, `select`, `range_dispatch`, `special`, `empty`, `oversized_in_gui`, `swap_animation_scale`), all 5 atlas source types (`directory`, `single`, `unstitch`, `paletted_permutations`, `filter`), fonts (`bitmap`, `space`, `reference`), valid mono/stereo/2.2s Ogg Vorbis sounds and `sounds.json` events, languages, animated `.png.mcmeta` strips, PNG color types (RGBA/RGB/Gray/Gray+Alpha/Indexed+tRNS + `tEXt` chunks), version-accurate core shaders (`gui.fsh` / `rendertype_gui.fsh` with `#moj_import` through 26.2 and `#include` in 26.3), `filter.block`, duplicate payloads, and high-count (>40 asset) multi-namespace packs that exercise renamer wraparound.
+- **Features:** blockstates (`variants`, weighted lists, `z` rotation, `multipart` with `OR`/`AND`), models (parent chains, custom elements, rotations, legacy `overrides`, `light_emission`, `TextureMaterial`, `shade_direction_override`, `on_shelf`), item definitions (`model`/tints, `composite`, `condition`, `select`, `range_dispatch`, `special`, `empty`, `oversized_in_gui`, `swap_animation_scale`), all 5 atlas source types (`directory`, `single`, `unstitch`, `paletted_permutations`, `filter`), fonts (`bitmap`, `space`, `reference`), valid mono/stereo/2.2s Ogg Vorbis sounds and `sounds.json` events, languages, animated `.png.mcmeta` strips, PNG color types (RGBA/RGB/Gray/Gray+Alpha/Indexed+tRNS + `tEXt` chunks), version-accurate core shaders (`gui.fsh` / `rendertype_gui.fsh` with `#moj_import` through 26.2 and `#include` in 26.3+), `filter.block`, duplicate payloads, and high-count (>40 asset) multi-namespace packs that exercise renamer wraparound.
 
 Useful options:
-- `--extra-random <N>` — Synthesize `N` additional randomized valid packs on top of the 22 named packs.
+- `--extra-random <N>` — Synthesize `N` additional randomized valid packs on top of the 23 named packs.
 - `--size-scale <float>` — Scale large HD pack asset counts (e.g. `0.5` for smaller/faster packs, `2.0` for heavier stress packs).
 - `--filter <text>` — Generate only named packs whose name contains `<text>`.
 - `--seed <int>` — Change the deterministic RNG seed (default: `42`).

@@ -29,7 +29,7 @@ struct OptimizationTest {
         model.cache = cache.path
         model.settings.worker_threads = 1
         model.settings.compression = 0
-        model.settings.target_version = 97
+        model.settings.target_version = 104
 
         try await optimize(model)
         try expect(model.canSave, "A successful job should enable saving")

@@ -334,6 +334,7 @@ struct PackView: View {
         Choice("Any", 0), Choice("1.21.1", 34), Choice("1.21.2", 42), Choice("1.21.4", 46),
         Choice("1.21.5", 55), Choice("1.21.6", 63), Choice("1.21.7", 64), Choice("1.21.9", 69),
         Choice("1.21.11", 75), Choice("26.1", 84), Choice("26.2", 88), Choice("26.3", 97),
+        Choice("26.4", 104),
     ]
 }
 

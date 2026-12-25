@@ -114,6 +114,10 @@ fn test_minecraft_version_from_u8_and_checks() {
     );
     assert_eq!(MinecraftVersion::from_u8(84), Some(MinecraftVersion::V26_1));
     assert_eq!(MinecraftVersion::from_u8(97), Some(MinecraftVersion::V26_3));
+    assert_eq!(
+        MinecraftVersion::from_u8(104),
+        Some(MinecraftVersion::V26_4)
+    );
     assert_eq!(MinecraftVersion::from_u8(0), None);
     assert_eq!(MinecraftVersion::from_u8(100), None);
 
@@ -131,6 +135,15 @@ fn test_minecraft_version_from_u8_and_checks() {
     assert!(MinecraftVersion::V1_21_1.to_mc_version() < MinecraftVersion::V1_21_4.to_mc_version());
     assert!(MinecraftVersion::V1_21_11.to_mc_version() < MinecraftVersion::V26_1.to_mc_version());
     assert!(MinecraftVersion::V26_1.to_mc_version() < MinecraftVersion::V26_3.to_mc_version());
+    assert!(MinecraftVersion::V26_3.to_mc_version() < MinecraftVersion::V26_4.to_mc_version());
+
+    // Target 26.4
+    set_target_version(MinecraftVersion::V26_4 as u8);
+    assert_eq!(get_version(), 104);
+    assert_eq!(
+        get_target_mc_version(),
+        Some(vanilla_mcdoc_rs::McVersion::new(&[26, 4]))
+    );
 }
 
 #[test]

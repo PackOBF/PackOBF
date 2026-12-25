@@ -955,3 +955,46 @@ fn test_sound_optimize_reads_from_cache_and_respects_quality() {
     let third = sound.optimize(&opts_q8, &log_tx, &cache);
     assert_ne!(third, sentinel);
 }
+
+#[test]
+fn test_shader_optimize_26_4_include_dialect() {
+    let glsl_26_4 = r#"#version 330
+#extension GL_ARB_separate_shader_objects : require
+#include <minecraft:dynamictransforms.glsl>
+
+layout(location = 0) in vec4 vertexColor;
+layout(location = 0) out vec4 fragColor;
+
+float privateAlphaGuard(float value) {
+    float floorLevel = 0.0;
+    return value - floorLevel;
+}
+
+void main() {
+    vec4 color = vertexColor;
+    if (privateAlphaGuard(color.a) <= 0.0) {
+        discard;
+    }
+    fragColor = color * ColorModulator;
+}
+"#;
+    let path = "assets/minecraft/shaders/core/gui.fsh";
+    let (_, _, log_tx, _log_rx) = test_channels();
+
+    let mut obf_opts = Options::fast();
+    obf_opts.shader_compression = ShaderCompression::Balanced;
+    obf_opts.target_version = Some(MinecraftVersion::V26_4);
+    let out = optimize_shaders(
+        vec![Shader::new(path, glsl_26_4, true)],
+        BTreeSet::new(),
+        None,
+        &obf_opts,
+        &log_tx,
+    );
+    let text = String::from_utf8(out[0].1.clone()).unwrap();
+    assert!(text.len() < glsl_26_4.len());
+    assert!(text.contains("#include"));
+    assert!(text.contains("dynamictransforms.glsl"));
+    assert!(text.contains("ColorModulator"));
+    assert!(!text.contains("floorLevel"));
+}

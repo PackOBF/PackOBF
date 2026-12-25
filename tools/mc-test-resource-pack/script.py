@@ -19,7 +19,7 @@ import venv
 import zipfile
 from pathlib import Path
 
-DEFAULT_VERSION = "26.2"
+DEFAULT_VERSION = "26.4.1"
 PACK_NAME = "pack.zip"
 TIMEOUT = 60
 
