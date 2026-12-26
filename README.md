@@ -30,7 +30,7 @@
 
   <p>
     <a href="https://github.com/PackOBF/PackOBF/releases/tag/v1.0.0-beta.2"><!-- x-release-please-version --><img align="middle" height="56" src="assets/btn-releases.svg" alt="Releases"></a>
-    <a href="https://packobf.misieur.me/"><img align="middle" height="48" src="assets/btn-web.svg" alt="Web App"></a>
+    <a href="https://packobf.misieur.me/#web-app"><img align="middle" height="48" src="assets/btn-web.svg" alt="Web App"></a>
   </p>
 
   <sub>
@@ -142,7 +142,7 @@ See [packobf_gui/README.md](packobf_gui/README.md) for requirements and build st
 
 ### Web app
 
-You can also run PackOBF directly in your browser at [packobf.misieur.me](https://packobf.misieur.me/). Due to browser
+You can also run PackOBF directly in your browser at [packobf.misieur.me](https://packobf.misieur.me/#web-app). Due to browser
 limitations, the web build is slower and omits some features compared to the native app.
 
 ## Compatibility
