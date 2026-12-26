@@ -1,5 +1,7 @@
 <div align="center">
-  <img width="720" src="assets/banner.svg" alt="PackOBF">
+  <a href="https://packobf.misieur.me/">
+    <img width="720" src="assets/banner.svg" alt="PackOBF">
+  </a>
 
   <p>An open-source Minecraft: Java Edition resource pack minimizer and checker written in Rust.</p>
 
