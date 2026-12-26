@@ -14,7 +14,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly("me.misieur:packobf:1.0.0-beta.2")
+    compileOnly("me.misieur:packobf:1.0.0-beta.3")
 }
 ```
 <!-- x-release-please-end -->
