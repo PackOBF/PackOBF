@@ -274,7 +274,7 @@ jobs:
             ditto "packobf_gui/target/macos/$mac_arch/release/PackOBF.app" "dmg/$artifact/PackOBF.app"
             cp LICENSE.md "dmg/$artifact/"
             hdiutil create -volname PackOBF -srcfolder "dmg/$artifact" -format UDZO \
-              "dist/gui-$artifact/packobf-gui-$artifact.dmg"
+              "dist/gui-$artifact/gui-$artifact.dmg"
           done
 
       - name: Upload CLI Executable (macos-x86_64)
